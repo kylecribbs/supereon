@@ -1,0 +1,17 @@
+apiVersion: v2
+name: model-proxy
+description: SecureAI Model Proxy — routing, caching, guardrails, rate limiting for LLM models
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - llm
+  - model-proxy
+  - ai
+  - guardrails
+home: https://github.com/secureai-forge/platform
+sources:
+  - https://github.com/secureai-forge/platform
+maintainers:
+  - name: SecureAI Team
+    email: platform@secureai.dev

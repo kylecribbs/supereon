@@ -1,0 +1,165 @@
+{{- if .Values.harbor.notary.enabled }}
+---
+# Notary Server
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "registry.fullname" . }}-notary-server
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: notary-server
+spec:
+  replicas: {{ .Values.harbor.notary.server.replicas }}
+  selector:
+    matchLabels:
+      {{- include "registry.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: notary-server
+  template:
+    metadata:
+      labels:
+        {{- include "registry.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: notary-server
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "registry.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: notary-server
+          image: {{ include "registry.notaryServerImage" . }}
+          imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+          args:
+            - server
+            - -config
+            - /etc/notary/notary-server.json
+          ports:
+            - containerPort: 4443
+              name: notary
+              protocol: TCP
+          env:
+            - name: NOTARY_SERVER_CONFIG
+              value: /etc/notary/notary-server.json
+          resources:
+            {{- toYaml .Values.harbor.notary.server.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/notary
+            {{- if .Values.notary.tls.enabled }}
+            - name: tls
+              mountPath: /etc/notary/tls
+              readOnly: true
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /_notary_server/health
+              port: notary
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /_notary_server/health
+              port: notary
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "registry.fullname" . }}-config
+            items:
+              - key: notary-server.json
+                path: notary-server.json
+        {{- if .Values.notary.tls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.notary.tls.existingSecret }}
+        {{- end }}
+
+---
+# Notary Signer
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "registry.fullname" . }}-notary-signer
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: notary-signer
+spec:
+  replicas: {{ .Values.harbor.notary.signer.replicas }}
+  selector:
+    matchLabels:
+      {{- include "registry.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: notary-signer
+  template:
+    metadata:
+      labels:
+        {{- include "registry.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: notary-signer
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "registry.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: notary-signer
+          image: {{ include "registry.notarySignerImage" . }}
+          imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+          args:
+            - signer
+            - -config
+            - /etc/notary/notary-signer.json
+          ports:
+            - containerPort: 7899
+              name: signer
+              protocol: TCP
+          env:
+            - name: NOTARY_SIGNER_CONFIG
+              value: /etc/notary/notary-signer.json
+          resources:
+            {{- toYaml .Values.harbor.notary.signer.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/notary
+            {{- if .Values.notary.tls.enabled }}
+            - name: tls
+              mountPath: /etc/notary/tls
+              readOnly: true
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /_notary_signer/health
+              port: signer
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /_notary_signer/health
+              port: signer
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "registry.fullname" . }}-config
+            items:
+              - key: notary-signer.json
+                path: notary-signer.json
+        {{- if .Values.notary.tls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.notary.tls.existingSecret }}
+        {{- end }}
+{{- end }}

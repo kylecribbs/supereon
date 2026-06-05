@@ -1,0 +1,18 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ForgeApprovedImages
+metadata:
+  name: forge-platform-approved-images
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  enforcementAction: {{ .Values.enforcement.approvedImages }}
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces:
+      - "forge-platform"
+  parameters:
+    message: "Container images must come from approved registries"
+    registries:
+{{ toYaml .Values.allowedRegistries | indent 6 }}

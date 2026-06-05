@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-production-audit-policy
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+data:
+  audit-policy.yaml: |
+    # Production audit policy — full pgaudit configuration
+    # All DDL, DML, role changes, function executions, and read access
+    # on classified tables are logged.
+
+    # pgaudit configuration
+    pgaudit:
+      logLevel: "ddl,role,read,write,function"
+      logCatalog: "on"
+      logLevel: "notice"
+      logRelation: "on"
+      logStatement: "on"
+      logParameter: "on"
+      logStatementOnce: "off"
+
+    # Kubernetes audit policy
+    kubernetes:
+      # Audit all API requests to production namespace
+      auditLevel: "RequestResponse"  # Log all requests and responses
+      auditAnnotations:
+        - key: "forge.sh/policy-audit"
+          value: "enabled"
+      # Resources to audit
+      watchResources:
+        - secrets
+        - configmaps
+        - deployments
+        - statefulsets
+        - pods
+        - services
+        - networkpolicies
+        - persistentvolumeclaims
+        - roles
+        - rolebindings
+        - serviceaccounts
+
+    # Audit log retention
+    retention:
+      storage: 500Gi
+      rotation: daily
+      retentionDays: 365  # 1 year for compliance
+
+    # Audit log shipping
+    shipping:
+      destination: "s3://forge-audit-logs-prod/"
+      format: "json"
+      compression: "gzip"
+      encryption: "AES-256"
+
+    # Alerting rules for audit events
+    alerts:
+      - rule: "Unauthorized secret access attempt"
+        severity: "critical"
+        channels: ["security-team", "on-call"]
+      - rule: "Privilege escalation attempt"
+        severity: "critical"
+        channels: ["security-team", "on-call"]
+      - rule: "RBAC modification"
+        severity: "high"
+        channels: ["security-team", "platform-team"]
+      - rule: "Network policy modification"
+        severity: "high"
+        channels: ["security-team", "platform-team"]
+      - rule: "Persistent volume deletion"
+        severity: "warning"
+        channels: ["platform-team"]
+      - rule: "Namespace modification"
+        severity: "warning"
+        channels: ["platform-team"]
+
+    # Compliance mapping
+    compliance:
+      - standard: "SOC 2"
+        control: "CC6.1"  # Logical and physical access controls
+      - standard: "SOC 2"
+        control: "CC7.2"  # Monitoring of system components
+      - standard: "ISO 27001"
+        control: "A.12.4.1"  # Event logging
+      - standard: "ISO 27001"
+        control: "A.12.4.3"  # Administrator and operator logs
+      - standard: "NIST 800-53"
+        control: "AU-3"    # Content of audit records
+      - standard: "NIST 800-53"
+        control: "AU-6"    # Audit review, analysis, and reporting
+      - standard: "NIST 800-53"
+        control: "AU-12"   # Audit generation
+
+  notes: |
+    PRODUCTION AUDIT POLICY
+    This policy enables comprehensive audit logging for all sensitive
+    operations in the production environment. All audit logs are shipped
+    to S3 with 1-year retention for compliance requirements.
+    Critical alerts are routed to security team and on-call channels.

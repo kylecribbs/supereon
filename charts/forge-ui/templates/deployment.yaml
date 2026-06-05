@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "forge-ui.fullname" . }}
+  labels:
+    {{- include "forge-ui.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "forge-ui.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "forge-ui.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "forge-ui.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+      containers:
+        - name: forge-ui
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+              name: http
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: {{ .Values.env.NODE_ENV | quote }}
+            - name: NEXT_TELEMETRY_DISABLED
+              value: {{ .Values.env.NEXT_TELEMETRY_DISABLED | quote }}
+            - name: DATABASE_URL
+              value: {{ .Values.env.DATABASE_URL | quote }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "forge-ui.fullname" . }}-jwt
+                  key: JWT_SECRET
+                  optional: false
+            - name: ADMIN_PASSWORD
+              value: {{ .Values.env.ADMIN_PASSWORD | quote }}
+            - name: MODEL_PROXY_URL
+              value: {{ .Values.env.MODEL_PROXY_URL | quote }}
+            - name: GATEWAY_API_URL
+              value: {{ .Values.env.GATEWAY_API_URL | quote }}
+            - name: FORGE_UI_NAMESPACE
+              value: {{ .Values.env.FORGE_UI_NAMESPACE | quote }}
+            - name: WORKSPACE_AGENT_IMAGE
+              value: {{ .Values.env.WORKSPACE_AGENT_IMAGE | quote }}
+            - name: NODE_TLS_REJECT_UNAUTHORIZED
+              value: {{ .Values.env.NODE_TLS_REJECT_UNAUTHORIZED | quote }}
+            - name: FORGE_COOKIE_SECURE
+              value: {{ .Values.env.FORGE_COOKIE_SECURE | default "false" | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2

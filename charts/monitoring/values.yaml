@@ -1,0 +1,33 @@
+# Default values for monitoring chart (dev-friendly, overridden per environment)
+
+prometheus:
+  enabled: true
+  image: prom/prometheus:v3.1.0
+  retention: "30d"
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+  persistence:
+    enabled: true
+    size: 50Gi
+  scrapeInterval: "15s"
+
+grafana:
+  enabled: true
+  image: grafana/grafana:11.5.0
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+  persistence:
+    enabled: true
+    size: 10Gi
+  adminPassword: ""  # Set via Vault/Sealed Secrets
+
+  # Pre-configured dashboards
+  dashboards:
+    forgePlatform: true
+    postgres: true
+    modelProxy: true
+    gatewayApi: true

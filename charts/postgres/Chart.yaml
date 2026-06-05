@@ -1,0 +1,18 @@
+apiVersion: v2
+name: postgres
+description: PostgreSQL 17 with extensions for SecureAI Forge (pgvector, pgmq, pg_cron, pg_net, pgaudit, pgcrypto, and more)
+type: application
+version: 0.1.0
+appVersion: "17"
+keywords:
+  - postgresql
+  - postgres
+  - pgvector
+  - pgmq
+  - database
+home: https://github.com/secureai-forge/platform
+sources:
+  - https://github.com/secureai-forge/platform
+maintainers:
+  - name: SecureAI Team
+    email: platform@secureai.dev

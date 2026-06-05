@@ -1,0 +1,12 @@
+apiVersion: forge.secureai-forge.io/v1
+kind: AccessRequest
+metadata:
+  labels:
+    app.kubernetes.io/name: forge-accessrequest
+    app.kubernetes.io/managed-by: kustomize
+  name: forge-accessrequest-sample
+spec:
+  userId: developer@example.com
+  namespace: forge-sensitive-ns
+  duration: 2h
+  reason: Database migration requires temporary access to the sensitive namespace

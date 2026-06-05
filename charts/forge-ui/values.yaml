@@ -1,0 +1,66 @@
+# Default values for forge-ui chart (dev-friendly, overridden per environment)
+
+global:
+  environment: dev
+
+replicaCount: 1
+
+image:
+  repository: forge/forge-ui
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-cache: "off"
+    nginx.ingress.kubernetes.io/chunked-transfer-encoding: "true"
+  hosts:
+    - host: forge.local
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: localhost
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts:
+        - forge.local
+        - localhost
+      secretName: forge-tls
+
+resources:
+  limits:
+    cpu: "1"
+    memory: "1Gi"
+  requests:
+    cpu: "500m"
+    memory: "512Mi"
+
+env:
+  NODE_ENV: production
+  NEXT_TELEMETRY_DISABLED: "1"
+  # These are overridden by --set during install
+  DATABASE_URL: ""
+  JWT_SECRET: "forge-jwt-secret-change-in-production"
+  ADMIN_PASSWORD: "admin"
+  MODEL_PROXY_URL: "http://model-proxy.shared-services:8080/v1"
+  GATEWAY_API_URL: "http://gateway-api.shared-services:8080/gateway"
+  FORGE_UI_NAMESPACE: "forge-ui"
+  WORKSPACE_AGENT_IMAGE: "forge/workspace-agent:latest"
+  NODE_TLS_REJECT_UNAUTHORIZED: "0"
+
+serviceAccount:
+  create: true
+  name: ""
+
+networkPolicy:
+  enabled: false

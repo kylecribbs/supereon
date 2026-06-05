@@ -1,0 +1,99 @@
+{{- if .Values.harbor.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "registry.fullname" . }}-network-policy
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "registry.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow ingress from forge-platform namespace
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.global.namespace | default "forge-platform" }}
+      ports:
+        - port: 8080
+          protocol: TCP
+        - port: 5000
+          protocol: TCP
+        - port: 4443
+          protocol: TCP
+        - port: 7899
+          protocol: TCP
+    # Allow ingress from any namespace with forge managed-by label
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              forge.secureai-forge.io/managed: "true"
+    # Allow health checks from kube-system
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 8080
+          protocol: TCP
+        - port: 5000
+          protocol: TCP
+  egress:
+    # Allow DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # Allow access to Kubernetes API
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - port: 443
+          protocol: TCP
+        - port: 6443
+          protocol: TCP
+    # Allow egress to internal services
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              forge.secureai-forge.io/managed: "true"
+    # Allow egress to database (if internal)
+    {{- if eq .Values.harbor.database.type "internal" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: database
+      ports:
+        - port: 5432
+          protocol: TCP
+    {{- end }}
+    # Allow egress to Redis (if internal)
+    {{- if eq .Values.harbor.redis.type "internal" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: redis
+      ports:
+        - port: 6379
+          protocol: TCP
+    {{- end }}
+    # Allow egress for Trivy DB updates (github.com)
+    {{- if .Values.harbor.trivy.enabled }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+          {{- /* Trivy needs to download vulnerability DB from GitHub */}}
+      ports:
+        - port: 443
+          protocol: TCP
+    {{- end }}
+{{- end }}

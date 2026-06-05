@@ -1,0 +1,35 @@
+import express from "express";
+
+/**
+ * Forge application — {{ name }}
+ *
+ * Impact level: {{ impact }}
+ * Framework: {{ framework }}
+ */
+
+const app = express();
+const PORT = process.env.PORT ?? 3000;
+
+app.use(express.json());
+
+app.get("/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    app: "{{ name }}",
+    version: "{{ version }}",
+    impact: "{{ impact }}",
+  });
+});
+
+app.get("/", (_req, res) => {
+  res.json({
+    message: `Welcome to {{ name }}`,
+    version: "{{ version }}",
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`{{ name }} listening on port ${PORT}`);
+});
+
+export default app;

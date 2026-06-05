@@ -1,0 +1,96 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.0
+  name: approvalrequests.forge.secureai-forge.io
+spec:
+  group: forge.secureai-forge.io
+  names:
+    kind: ApprovalRequest
+    listKind: ApprovalRequestList
+    plural: approvalrequests
+    singular: approvalrequest
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.type
+      name: Type
+      type: string
+    - jsonPath: .status.status
+      name: Status
+      type: string
+    - jsonPath: .spec.requestor
+      name: Requestor
+      type: string
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: ApprovalRequest is the Schema for the approvalrequests API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: ApprovalRequestSpec defines the desired state of ApprovalRequest.
+            properties:
+              environment:
+                description: Environment is the target environment for the request.
+                type: string
+              reason:
+                description: Reason is the justification for the request.
+                type: string
+              requestor:
+                description: Requestor is the user who initiated the request.
+                type: string
+              resource:
+                description: Resource is the resource being requested for approval.
+                type: string
+              type:
+                description: 'Type is the approval type: library, model, access, or
+                  promotion.'
+                type: string
+            required:
+            - reason
+            - requestor
+            - resource
+            - type
+            type: object
+          status:
+            description: ApprovalRequestStatus defines the observed state of ApprovalRequest.
+            properties:
+              decision:
+                description: Decision is the reviewer's decision notes.
+                type: string
+              reviewedAt:
+                description: ReviewedAt is the timestamp of the review.
+                type: string
+              reviewedBy:
+                description: ReviewedBy is the user who reviewed the request.
+                type: string
+              status:
+                description: 'Status is the current state: pending, approved, or denied.'
+                type: string
+            required:
+            - status
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

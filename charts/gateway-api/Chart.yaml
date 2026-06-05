@@ -1,0 +1,18 @@
+apiVersion: v2
+name: gateway-api
+description: SecureAI Gateway API — authentication, authorization (ABAC/RBAC), ingress routing
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - api-gateway
+  - auth
+  - abac
+  - rbac
+  - ingress
+home: https://github.com/secureai-forge/platform
+sources:
+  - https://github.com/secureai-forge/platform
+maintainers:
+  - name: SecureAI Team
+    email: platform@secureai.dev

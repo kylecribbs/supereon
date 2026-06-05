@@ -1,0 +1,59 @@
+{
+  "recommendations": [
+    // Core languages
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "ms-vscode.vscode-typescript-next",
+    "golang.go",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+
+    // Kubernetes & Cloud Native
+    "ms-kubernetes-tools.vscode-kubernetes-tools",
+    "ms-azuretools.vscode-docker",
+    "redhat.vscode-yaml",
+    "mindaro.mindaro",
+    "o-ishii.vscode-kubernetes",
+
+    // OPA / Rego policies
+    "tsandall.opa",
+    "capilab.vscode-opa",
+
+    // Infrastructure as Code
+    "hashicorp.terraform",
+    "samuel-ponto.kustomize-syntax",
+
+    // Shell scripting
+    "timonwong.shellcheck",
+    "foxundermoon.shell-format",
+
+    // Git
+    "eamodio.gitlens",
+    "mhutchie.git-graph",
+
+    // Markdown & documentation
+    "yzhang.markdown-all-in-one",
+    "bierner.markdown-mermaid",
+    "davidanson.vscode-markdownlint",
+
+    // Testing
+    "vitest.explorer",
+    "orta.vscode-jest",
+
+    // Formatting & linting
+    "editorconfig.editorconfig",
+    "streetsidesoftware.code-spell-checker",
+
+    // Productivity
+    "aaron-bond.better-comments",
+    "christian-kohler.path-intellisense",
+    "christian-kohler.npm-intellisense",
+    "visualstudioexptteam.vscodeintellicode",
+    "github.vscode-github-actions",
+    "bierner.color-info",
+
+    // Remote development
+    "ms-vscode-remote.remote-containers",
+    "ms-vscode-remote.remote-ssh"
+  ]
+}

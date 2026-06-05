@@ -1,0 +1,36 @@
+"""
+Forge application — {{ name }}
+
+Impact level: {{ impact }}
+Framework: {{ framework }}
+"""
+
+from fastapi import FastAPI
+import os
+
+app = FastAPI(title="{{ name }}", version="{{ version }}")
+
+PORT = int(os.getenv("PORT", "8000"))
+
+
+@app.get("/health")
+async def health():
+    return {
+        "status": "ok",
+        "app": "{{ name }}",
+        "version": "{{ version }}",
+        "impact": "{{ impact }}",
+    }
+
+
+@app.get("/")
+async def root():
+    return {
+        "message": "Welcome to {{ name }}",
+        "version": "{{ version }}",
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=PORT)

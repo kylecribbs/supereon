@@ -1,0 +1,13 @@
+apiVersion: forge.secureai-forge.io/v1
+kind: ApprovalRequest
+metadata:
+  labels:
+    app.kubernetes.io/name: forge-approvalrequest
+    app.kubernetes.io/managed-by: kustomize
+  name: forge-approvalrequest-sample
+spec:
+  type: library
+  requestor: developer@example.com
+  resource: fastapi==0.115.0
+  reason: Required for new API endpoint implementation
+  environment: production

@@ -1,0 +1,17 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sDisallowedCapabilities
+metadata:
+  name: forge-platform-no-privileged
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  enforcementAction: {{ .Values.enforcement.noPrivileged }}
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces:
+      - "forge-platform"
+  parameters:
+    message: "Privileged containers are not allowed — use securityContext.runAsNonRoot instead"
+    capabilities: []

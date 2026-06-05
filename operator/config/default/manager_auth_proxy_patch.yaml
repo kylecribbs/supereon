@@ -1,0 +1,10 @@
+# This patch injects a sidecar container for auth proxy
+# This is a placeholder for future kube-rbac-proxy integration
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge-operator
+  namespace: forge-operator-system
+spec:
+  template:
+    spec: {}

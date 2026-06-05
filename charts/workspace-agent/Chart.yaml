@@ -1,0 +1,16 @@
+apiVersion: v2
+name: workspace-agent
+description: SecureAI Forge — Workspace Agent (runs inside workspace containers)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - forge
+  - workspace
+  - agent
+home: https://github.com/secureai-forge/platform
+sources:
+  - https://github.com/secureai-forge/platform
+maintainers:
+  - name: SecureAI Team
+    email: platform@secureai.dev

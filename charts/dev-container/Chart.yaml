@@ -1,0 +1,16 @@
+apiVersion: v2
+name: dev-container
+description: SecureAI Dev Container — ephemeral development environment with workspace PVC
+type: application
+version: 0.1.0
+appVersion: "2026.5.0"
+keywords:
+  - development
+  - dev
+  - workspace
+home: https://github.com/secureai-forge/platform
+sources:
+  - https://github.com/secureai-forge/platform
+maintainers:
+  - name: SecureAI Team
+    email: platform@secureai.dev

@@ -1,0 +1,23 @@
+SecureAI Forge Platform has been deployed.
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Values.global.namespace | default "forge-platform" }}
+
+Components:
+{{- if .Values.postgres.enabled }}
+  - PostgreSQL 17 with extensions (pgvector, pgmq, pg_cron, pg_net, pgaudit, pgcrypto, pg_stat_statements, pg_partman, pg_trgm, ltree, uuid_ossp, fuzzystrmatch, citext, unaccent, hstore, btree_gin, btree_gist, tablefunc, tcn)
+{{- end }}
+{{- if .Values.modelProxy.enabled }}
+  - Model Proxy (port {{ .Values.modelProxy.service.port | default 8080 }})
+{{- end }}
+{{- if .Values.gatewayApi.enabled }}
+  - Gateway API (port {{ .Values.gatewayApi.service.port | default 8080 }})
+{{- end }}
+{{- if .Values.monitoring.enabled }}
+  - Monitoring (Prometheus + Grafana)
+{{- end }}
+
+To check the status of all pods:
+  kubectl -n {{ .Values.global.namespace | default "forge-platform" }} get pods
+
+For detailed deployment guide, see docs/DEPLOYMENT.md (TBD).

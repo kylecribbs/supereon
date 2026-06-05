@@ -1,0 +1,16 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ForgePodSecurity
+metadata:
+  name: forge-platform-pod-security
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  enforcementAction: {{ .Values.enforcement.podSecurity }}
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces:
+      - "forge-platform"
+  parameters:
+    message: "Pods must run as non-root with seccomp profile configured"

@@ -1,0 +1,33 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: forgepodsecurity
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  crd:
+    spec:
+      names:
+        kind: ForgePodSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            message:
+              type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package forgepodsecurity
+
+        violation[{"msg": msg}] {
+          input.review.object.kind == "Pod"
+          not input.review.object.spec.securityContext.runAsNonRoot
+          msg := "Containers must run as non-root"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.object.kind == "Pod"
+          not input.review.object.spec.securityContext.seccompProfile
+          msg := "Seccomp profile must be set"
+        }

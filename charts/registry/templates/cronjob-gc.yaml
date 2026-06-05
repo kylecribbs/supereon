@@ -1,0 +1,54 @@
+{{- if .Values.harbor.gc.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "registry.fullname" . }}-gc
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gc
+spec:
+  schedule: {{ .Values.harbor.gc.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.harbor.gc.history.successfulJobsLimit | default 3 }}
+  failedJobsHistoryLimit: {{ .Values.harbor.gc.history.failedJobsLimit | default 1 }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "registry.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: gc
+        spec:
+          serviceAccountName: {{ include "registry.serviceAccountName" . }}
+          restartPolicy: OnFailure
+          containers:
+            - name: gc
+              image: {{ include "registry.image" . }}
+              imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+              command:
+                - /harbor/harbor_gc
+              args:
+                - --config
+                - /etc/harbor/harbor.yml
+              env:
+                - name: CORE_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "registry.fullname" . }}-secret
+                      key: coreSecret
+                - name: CONFIG_PATH
+                  value: /etc/harbor/harbor.yml
+              resources:
+                {{- toYaml .Values.harbor.core.resources | nindent 16 }}
+              volumeMounts:
+                - name: config
+                  mountPath: /etc/harbor
+          volumes:
+            - name: config
+              configMap:
+                name: {{ include "registry.fullname" . }}-config
+                items:
+                  - key: harbor.yml
+                    path: harbor.yml
+{{- end }}

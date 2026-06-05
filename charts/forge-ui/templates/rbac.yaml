@@ -1,0 +1,48 @@
+{{- if .Values.serviceAccount.create -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "forge-ui.fullname" . }}-manager
+  labels:
+    {{- include "forge-ui.labels" . | nindent 4 }}
+rules:
+  # Namespaces
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["create", "delete", "get", "list", "watch"]
+  # Deployments
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["create", "delete", "get", "list", "watch", "patch", "update"]
+  # Services, PVCs, ConfigMaps, Secrets
+  - apiGroups: [""]
+    resources: ["services", "persistentvolumeclaims", "configmaps", "secrets", "pods", "pods/log"]
+    verbs: ["create", "delete", "get", "list", "watch", "patch", "update"]
+  # NetworkPolicies
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["create", "delete", "get", "list", "watch"]
+  # ResourceQuotas
+  - apiGroups: [""]
+    resources: ["resourcequotas"]
+    verbs: ["create", "delete", "get", "list", "watch"]
+  # Forge CRDs
+  - apiGroups: ["forge.secureai-forge.io"]
+    resources: ["apps", "forgedeployments", "modelregistries", "secretrequests", "approvalrequests", "accessrequests"]
+    verbs: ["create", "delete", "get", "list", "watch", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "forge-ui.fullname" . }}-manager
+  labels:
+    {{- include "forge-ui.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "forge-ui.fullname" . }}-manager
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "forge-ui.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

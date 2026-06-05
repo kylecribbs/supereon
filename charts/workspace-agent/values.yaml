@@ -1,0 +1,20 @@
+# Default values for workspace-agent chart
+
+image:
+  repository: forge/workspace-agent
+  tag: latest
+  pullPolicy: IfNotPresent
+
+workspace:
+  path: /workspace
+  storage: 10Gi
+
+resources:
+  limits:
+    cpu: "1"
+    memory: "2Gi"
+  requests:
+    cpu: "500m"
+    memory: "1Gi"
+
+env: {}

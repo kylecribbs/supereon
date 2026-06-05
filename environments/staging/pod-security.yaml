@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-staging-pod-security-standards
+  namespace: forge-staging
+  labels:
+    forge.sh/environment: staging
+    forge.sh/managed-by: kustomize
+data:
+  pod-security-standard: restricted
+  notes: |
+    Staging environment uses the Kubernetes restricted Pod Security Standard.
+    This is the most restrictive predefined standard and must be satisfied
+    before any deployment can proceed to production.
+
+    Restricted standard requirements:
+    - Run as non-root (runAsNonRoot: true)
+    - Seccomp: RuntimeDefault or localhost
+    - No privileged containers
+    - No host namespaces
+    - No hostPorts
+    - No hostPath volumes
+    - Read-only root filesystem
+    - No allowPrivilegeEscalation
+    - Capabilities: DROP ALL, only add NET_BIND_SERVICE
+    - SELinux options: must match allowed profiles
+
+    All pods in staging must pass these checks.

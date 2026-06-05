@@ -1,0 +1,39 @@
+apiVersion: v2
+name: forge-platform
+description: SecureAI Forge Platform — Complete deployment
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+dependencies:
+  - name: postgres
+    version: 0.1.0
+    repository: "file://../postgres"
+    condition: postgres.enabled
+  - name: model-proxy
+    version: 0.1.0
+    repository: "file://../model-proxy"
+    condition: modelProxy.enabled
+  - name: gateway-api
+    version: 0.1.0
+    repository: "file://../gateway-api"
+    condition: gatewayApi.enabled
+  - name: monitoring
+    version: 0.1.0
+    repository: "file://../monitoring"
+    condition: monitoring.enabled
+  - name: vault
+    version: 0.1.0
+    repository: "file://../vault"
+    condition: vault.enabled
+  - name: registry
+    version: 0.1.0
+    repository: "file://../registry"
+    condition: registry.enabled
+  - name: forge-ui
+    version: 0.1.0
+    repository: "file://../forge-ui"
+    condition: forge-ui.enabled
+  - name: workspace-agent
+    version: 0.1.0
+    repository: "file://../workspace-agent"
+    condition: workspace-agent.enabled

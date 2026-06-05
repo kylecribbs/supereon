@@ -1,0 +1,63 @@
+# Staging environment values for forge-platform Helm chart
+# Focus: pre-production validation, realistic configuration
+
+global:
+  environment: staging
+  namespace: forge-staging
+  monitoring:
+    enabled: true
+
+postgres:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: "4"
+      memory: "8Gi"
+    limits:
+      cpu: "16"
+      memory: "32Gi"
+  patroni:
+    enabled: true
+    replicas: 2
+    synchronousReplication: false  # Async replication for staging
+  backup:
+    enabled: true
+    schedule: "0 */4 * * *"  # Every 4 hours
+    retention: 30
+  pgbouncer:
+    enabled: true
+  audit:
+    enabled: true
+    logLevel: "ddl,role"
+  persistence:
+    size: 200Gi
+  postgres:
+    maxConnections: 400
+    sharedBuffers: "8GB"
+
+modelProxy:
+  credentials:
+    vault:
+      enabled: true
+  rateLimit:
+    defaultRpm: 500
+  guardrails:
+    piiDetection: true
+    injectionDetection: true
+
+gatewayApi:
+  auth:
+    devMode: false
+    oidc:
+      enabled: true
+  abac:
+    enforcement: enforce
+  ingress:
+    enabled: true
+
+opaPolicies:
+  enforcement: enforce
+  scanGate: "critical-high"  # Block critical/high CVEs
+
+monitoring:
+  enabled: true

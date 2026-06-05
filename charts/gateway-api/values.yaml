@@ -1,0 +1,72 @@
+# Default values for gateway-api chart (dev-friendly, overridden per environment)
+
+global:
+  environment: dev
+
+replicaCount: 1
+
+image:
+  repository: forge/gateway-api
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "1"
+    memory: "1Gi"
+
+# OIDC/SAML auth configuration
+auth:
+  oidc:
+    enabled: false
+    issuerUrl: ""
+    clientId: ""
+    jwksUri: ""
+  devMode: true  # Accept any token in dev
+
+# ABAC policies
+abac:
+  policies: []
+  # - id: prod-clearance
+  #   name: "Production requires confidential clearance"
+  #   environments: [production]
+  #   rules:
+  #     - action: deploy
+  #       resource: prod/*
+  #       conditions:
+  #         - attribute: clearance
+  #           operator: gte
+  #           value: confidential
+  #       effect: allow
+
+# RBAC role mappings
+rbac:
+  groupMappings:
+    developers: developer
+    platform-engineers: platform-engineer
+    security-team: security-admin
+  defaultRole: viewer
+
+# Model registry path (consumed from model-proxy ConfigMap)
+modelRegistry:
+  configPath: "/config/model-registry.yaml"
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  tls: []
+
+networkPolicy:
+  enabled: true
+
+monitoring:
+  enabled: true

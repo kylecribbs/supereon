@@ -1,0 +1,58 @@
+apiVersion: forge.secureai-forge.io/v1
+kind: App
+metadata:
+  labels:
+    app.kubernetes.io/name: forge-app
+    app.kubernetes.io/managed-by: kustomize
+  name: forge-app-sample
+spec:
+  language: python
+  framework: fastapi
+  impact: moderate
+  environment: development
+  dependencies:
+  - name: fastapi
+    version: "0.115.0"
+    approved: true
+  - name: pydantic
+    version: "2.10.0"
+    approved: true
+  data:
+  - table: users
+    classification: cui
+    fields:
+    - name: email
+      type: string
+      classification: cui
+      encrypted: true
+    - name: name
+      type: string
+      classification: public
+    retention: 90d
+    deletion: 30d
+  secrets:
+  - name: api-key
+    type: vault-ref
+    path: secret/data/forge/api-key
+    rotation: 30d
+  resources:
+    cpu: "1"
+    memory: 2Gi
+  networking:
+    ingress: true
+    cors:
+      allowedOrigins:
+      - https://forge.example.com
+      allowedMethods:
+      - GET
+      - POST
+    egress:
+    - host: api.openai.com
+      port: 443
+      protocol: tcp
+    - host: api.anthropic.com
+      port: 443
+      protocol: tcp
+  models:
+  - name: gpt-4
+  - name: claude-3

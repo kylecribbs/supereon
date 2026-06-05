@@ -1,0 +1,14 @@
+FROM forge/nodejs:22-hardened
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --only=production
+
+COPY dist/ ./dist/
+
+EXPOSE 3000
+
+USER app
+
+CMD ["node", "dist/main.js"]

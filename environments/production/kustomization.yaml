@@ -1,0 +1,78 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Production environment — fully locked down
+# - 3-replica PostgreSQL with Patroni (sync replication)
+# - PgBouncer transaction pooling
+# - Restricted+ pod security with extra controls
+# - Default-deny network + egress policies
+# - OIDC + strict ABAC enforcement
+# - Zero-tolerance CVE scanning
+# - Continuous WAL archiving, 90-day retention
+# - Full pgaudit logging
+# - 8 CPU / 16GB per app resource quotas
+
+namespace: forge-production
+
+commonLabels:
+  forge.sh/environment: production
+  forge.sh/managed-by: kustomize
+
+resources:
+  - namespace.yaml
+  - resource-quota.yaml
+  - network-policy.yaml
+  - pod-security.yaml
+  - scan-policy.yaml
+  - audit-policy.yaml
+  - egress-policy.yaml
+
+helmCharts:
+  - name: forge-platform
+    releaseName: forge-platform-prod
+    namespace: forge-production
+    repo: ../../charts/forge-platform
+    includeCRDs: true
+    valuesFile: forge-platform-values.yaml
+
+patches:
+  # Production: full HA configuration
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+    target:
+      kind: Deployment
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+    target:
+      kind: StatefulSet
+  # Production: add topology spread constraints
+  - patch: |-
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                forge.sh/environment: production
+    target:
+      kind: Deployment
+  # Production: add pod disruption budget
+  - patch: |-
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: forge-pdb
+        namespace: forge-production
+      spec:
+        minAvailable: 2
+        selector:
+          matchLabels:
+            forge.sh/environment: production
+    target:
+      kind: PodDisruptionBudget

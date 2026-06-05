@@ -1,0 +1,18 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ForgeResourceLimits
+metadata:
+  name: forge-platform-resource-limits
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  enforcementAction: {{ .Values.enforcement.resourceLimits }}
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces:
+      - "forge-platform"
+  parameters:
+    message: "All containers must have CPU and memory limits defined"
+    cpuMax: {{ .Values.requiredLimits.cpu }}
+    memoryMax: {{ .Values.requiredLimits.memory }}

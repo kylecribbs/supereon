@@ -1,0 +1,100 @@
+# Default values for vault chart (dev-friendly, overridden per environment)
+
+# Global settings
+global:
+  environment: dev
+  namespace: shared-services
+
+# Vault image and mode
+vault:
+  image: hashicorp/vault:1.18
+  pullPolicy: IfNotPresent
+  # mode: standalone (dev) or ha (staging/prod)
+  mode: standalone
+
+  # Storage backend: file (dev), integrated (prod)
+  storage: file
+
+  # Listeners: HTTP (dev), HTTPS (prod)
+  listeners: http
+
+  # Unseal method: shamir (dev), kubernetes (staging/prod)
+  unseal: shamir
+
+  # Audit logging
+  audit:
+    file: true
+    stdout: true
+    syslog: false
+
+  # Enable plugins
+  transit:
+    enabled: true
+  pki:
+    enabled: true
+
+  # TLS settings (used when listeners is "https")
+  tls:
+    certSecret: ""
+    certPath: /vault/tls
+
+# Resources
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Service
+service:
+  type: ClusterIP
+  port: 8200
+  clusterPort: 8201
+
+# Authentication
+auth:
+  kubernetes:
+    enabled: true
+    # Token review endpoint; set to the actual K8s API URL in production
+    kubernetesHost: ""
+    # Default role for the forge operator
+    defaultRole: forge-operator
+
+# Ingress
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: vault.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# High availability settings (used when vault.mode is "ha")
+ha:
+  replicas: 3
+  raft:
+    enabled: true
+
+# Persistence (used when storage is "file")
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClass: ""
+
+# Network policy
+networkPolicy:
+  enabled: true
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Dev mode root token (only used in mode=standalone with environment=dev)
+devRootToken: "forge-dev-root-token"

@@ -1,0 +1,37 @@
+{
+  "name": "@forge/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "SecureAI Forge CLI — Developer interface to the Forge platform",
+  "bin": {
+    "forge": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc && cp -r src/templates dist/templates",
+    "clean": "rm -rf dist",
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "test:integration": "echo 'No integration tests yet'",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "dev": "ts-node --esm src/index.ts"
+  },
+  "dependencies": {
+    "@forge/shared": "workspace:*",
+    "commander": "^13.1.0",
+    "chalk": "^5.3.0",
+    "ora": "^8.1.0",
+    "inquirer": "^12.3.0",
+    "yaml": "^2.7.0",
+    "handlebars": "^4.7.8",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.11.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.0"
+  }
+}

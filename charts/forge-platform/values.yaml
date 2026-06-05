@@ -1,0 +1,37 @@
+# Default values for forge-platform umbrella chart.
+# Override per environment (dev/staging/prod) via -f or --set.
+
+global:
+  environment: dev
+  namespace: forge-platform
+  monitoring:
+    enabled: true
+
+# Component flags — each subchart is conditionally installed.
+postgres:
+  enabled: true
+
+modelProxy:
+  enabled: true
+  service:
+    port: 8080
+
+gatewayApi:
+  enabled: true
+  service:
+    port: 8080
+
+vault:
+  enabled: false
+
+registry:
+  enabled: false
+
+monitoring:
+  enabled: true
+
+forge-ui:
+  enabled: true
+
+workspace-agent:
+  enabled: true

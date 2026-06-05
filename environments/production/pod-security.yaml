@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-production-pod-security-standards
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+data:
+  pod-security-standard: "restricted+"
+  notes: |
+    Production environment enforces the restricted Pod Security Standard
+    along with additional Forge-specific requirements:
+
+    Kubernetes Restricted Standard (all required):
+    - runAsNonRoot: true
+    - seccompProfile.type: RuntimeDefault
+    - No privileged escalation
+    - No host namespaces (net, pid, ipc)
+    - No hostPorts
+    - No hostPath volumes
+    - readOnlyRootFilesystem: true
+    - capabilities.drop: ["ALL"]
+    - capabilities.add: [] (only NET_BIND_SERVICE permitted)
+    - runAsUser: non-zero
+    - runAsGroup: non-zero (preferred)
+    - fsGroup: non-zero
+
+    Forge Production Extras:
+    - All container images must be from Harbor registry only
+    - All images must use pinned SHA256 digests (no tags)
+    - SecurityContext must be explicitly defined on every container
+    - Drop all Linux capabilities in all containers
+    - AppArmor profile must be set (runtime/default)
+    - SELinux options must match production profile
+    - Pod priority class must be production-priority
+    - Resource limits must be at least 500m CPU / 512Mi memory
+    - No automountServiceAccountToken
+    - All volumes must be ephemeral or from approved storage classes
+
+    These policies are enforced by OPA Gatekeeper constraints and
+    validated by the CI/CD pipeline before any deployment reaches production.

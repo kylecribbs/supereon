@@ -1,0 +1,54 @@
+# Dev environment values for forge-platform Helm chart
+# Focus: developer velocity, minimal infrastructure cost, fast iteration
+
+global:
+  environment: dev
+  namespace: forge-dev
+  monitoring:
+    enabled: true
+
+postgres:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: "2"
+      memory: "4Gi"
+    limits:
+      cpu: "8"
+      memory: "16Gi"
+  patroni:
+    enabled: false
+  backup:
+    enabled: true
+    schedule: "0 2 * * *"  # Daily at 2am
+    retention: 7
+  pgbouncer:
+    enabled: false
+  audit:
+    enabled: false
+  persistence:
+    size: 50Gi
+
+modelProxy:
+  credentials:
+    vault:
+      enabled: false
+    envVars:
+      enabled: true
+  rateLimit:
+    defaultRpm: 1000
+  guardrails:
+    piiDetection: true
+    injectionDetection: true
+  cache:
+    enabled: true
+    ttlSeconds: 300
+
+gatewayApi:
+  auth:
+    devMode: true
+  ingress:
+    enabled: false
+
+monitoring:
+  enabled: true

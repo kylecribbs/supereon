@@ -1,0 +1,17 @@
+apiVersion: v2
+name: registry
+description: Harbor container registry with Notary for SecureAI Forge
+type: application
+version: 0.1.0
+appVersion: "2.12"
+keywords:
+  - harbor
+  - registry
+  - notary
+  - container
+  - security
+home: https://goharbor.io
+sources:
+  - https://github.com/goharbor/harbor
+maintainers:
+  - name: secureai

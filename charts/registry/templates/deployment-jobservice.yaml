@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "registry.fullname" . }}-jobservice
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: jobservice
+spec:
+  replicas: {{ .Values.harbor.jobservice.replicas }}
+  selector:
+    matchLabels:
+      {{- include "registry.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: jobservice
+  template:
+    metadata:
+      labels:
+        {{- include "registry.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: jobservice
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "registry.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: jobservice
+          image: {{ include "registry.image" . }}
+          imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+          command:
+            - /harbor/harbor_jobservice
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: CORE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "registry.fullname" . }}-secret
+                  key: coreSecret
+            - name: JOBSERVICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "registry.fullname" . }}-secret
+                  key: jobserviceSecret
+            - name: CONFIG_PATH
+              value: /etc/harbor/harbor.yml
+          resources:
+            {{- toYaml .Values.harbor.jobservice.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/harbor
+            - name: jobservice-storage
+              mountPath: /var/lib/jobservice
+          livenessProbe:
+            httpGet:
+              path: /api/v1/stats
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/stats
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "registry.fullname" . }}-config
+            items:
+              - key: harbor.yml
+                path: harbor.yml
+      {{- if .Values.harbor.persistence.enabled }}
+        - name: jobservice-storage
+          persistentVolumeClaim:
+            claimName: {{ include "registry.fullname" . }}-jobservice
+      {{- else }}
+        - name: jobservice-storage
+          emptyDir: {}
+      {{- end }}

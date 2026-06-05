@@ -1,0 +1,36 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: forgeapprovedimages
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  crd:
+    spec:
+      names:
+        kind: ForgeApprovedImages
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            message:
+              type: string
+            registries:
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package forgeapprovedimages
+
+        violation[{"msg": msg}] {
+          container := input.review.object.spec.containers[_]
+          image := container.image
+          not startswith(image, "forge/")
+          not startswith(image, "postgres:")
+          not startswith(image, "prom/")
+          not startswith(image, "grafana/")
+          not startswith(image, "docker.io/library/")
+          msg := sprintf("Container image %v is not from an approved registry", [image])
+        }

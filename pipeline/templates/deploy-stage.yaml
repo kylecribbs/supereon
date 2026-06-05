@@ -1,0 +1,191 @@
+# ============================================================
+# Deploy Stage Template
+# Reusable GitHub Actions workflow template for deploying
+# to different environments with progressive delivery.
+#
+# Usage:
+#   jobs:
+#     deploy:
+#       uses: ./.github/workflows/templates/deploy-stage.yaml
+#       with:
+#         environment: staging
+#         image-tag: ${{ github.sha }}
+#         scan-passed: true
+# ============================================================
+
+name: Deploy Stage
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+        description: "Target environment (dev, staging, production)"
+      image-tag:
+        required: true
+        type: string
+        description: "Image tag to deploy"
+      scan-passed:
+        required: true
+        type: boolean
+        description: "Whether the security scan passed"
+      require-approval:
+        required: false
+        type: boolean
+        default: false
+        description: "Whether manual approval is required"
+      cluster-name:
+        required: false
+        type: string
+        default: "forge-kubernetes"
+        description: "Target cluster name"
+      namespace:
+        required: false
+        type: string
+        default: ""
+        description: "Target namespace (defaults to forge-{environment})"
+      helm-timeout:
+        required: false
+        type: string
+        default: "5m"
+        description: "Helm deployment timeout"
+      health-check-url:
+        required: false
+        type: string
+        default: ""
+        description: "Health check endpoint URL"
+      health-check-timeout:
+        required: false
+        type: string
+        default: "5m"
+        description: "Maximum time to wait for health check"
+
+    secrets:
+      kubeconfig:
+        required: true
+        description: "Base64-encoded kubeconfig for target cluster"
+      harbor-username:
+        required: true
+      harbor-password:
+        required: true
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.deploy.outputs.app-url }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false  # Don't cancel production deployments
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Fail if scan did not pass
+        if: inputs.scan-passed != true
+        run: |
+          echo "❌ Security scan did not pass. Deployment blocked."
+          exit 1
+
+      - name: Configure kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: latest
+
+      - name: Set up kubeconfig
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.kubeconfig }}" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Verify cluster connectivity
+        run: kubectl cluster-info
+
+      - name: Validate namespace
+        id: namespace
+        run: |
+          NS="${{ inputs.namespace }}"
+          if [ -z "$NS" ]; then
+            NS="forge-${{ inputs.environment }}"
+          fi
+          echo "namespace=${NS}" >> $GITHUB_OUTPUT
+          kubectl get namespace "${NS}" || echo "Namespace ${NS} does not exist yet"
+
+      - name: Log in to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: harbor.forge.sh
+          username: ${{ secrets.harbor-username }}
+          password: ${{ secrets.harbor-password }}
+
+      - name: Update image tag in values
+        run: |
+          VALUES_FILE="environments/${{ inputs.environment }}/forge-platform-values.yaml"
+          if [ -f "$VALUES_FILE" ]; then
+            yq eval ".image.tag = \"${{ inputs.image-tag }}\"" -i "$VALUES_FILE"
+          fi
+
+      - name: Deploy with Helm
+        id: deploy
+        run: |
+          NAMESPACE="${{ steps.namespace.outputs.namespace }}"
+
+          helm upgrade --install forge-platform \
+            ./charts/forge-platform \
+            --namespace "${NAMESPACE}" \
+            --values "environments/${{ inputs.environment }}/forge-platform-values.yaml" \
+            --set global.environment=${{ inputs.environment }} \
+            --set image.tag=${{ inputs.image-tag }} \
+            --timeout ${{ inputs.helm-timeout }} \
+            --wait \
+            --wait-for-jobs \
+            --atomic
+
+          echo "Deployment complete to ${NAMESPACE}"
+
+          # Output application URL if ingresses are available
+          APP_URL=$(kubectl get ingress -n "${NAMESPACE}" -o jsonpath='{.items[0].spec.rules[0].host}' 2>/dev/null || echo "")
+          if [ -n "$APP_URL" ]; then
+            echo "app-url=https://${APP_URL}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Wait for rollout
+        run: |
+          NAMESPACE="${{ steps.namespace.outputs.namespace }}"
+          kubectl rollout status deployment -n "${NAMESPACE}" --timeout=${{ inputs.health-check-timeout }}
+
+      - name: Run health check
+        if: inputs.health-check-url != ''
+        run: |
+          echo "Running health check against ${{ inputs.health-check-url }}"
+          for i in $(seq 1 30); do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${{ inputs.health-check-url }}" || echo "000")
+            if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "204" ]; then
+              echo "✅ Health check passed (HTTP ${HTTP_CODE})"
+              exit 0
+            fi
+            echo "Attempt $i: HTTP ${HTTP_CODE} — waiting..."
+            sleep 10
+          done
+          echo "❌ Health check failed after ${{ inputs.health-check-timeout }}"
+          exit 1
+
+      - name: Post-deployment verification
+        run: |
+          NAMESPACE="${{ steps.namespace.outputs.namespace }}"
+          echo "=== Post-deployment status ==="
+          kubectl get pods -n "${NAMESPACE}" -o wide
+          kubectl get events -n "${NAMESPACE}" --sort-by='.lastTimestamp' | tail -10
+
+      - name: Notify deployment status
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "✅ Deployment to ${{ inputs.environment }} succeeded"
+          else
+            echo "❌ Deployment to ${{ inputs.environment }} failed"
+          fi

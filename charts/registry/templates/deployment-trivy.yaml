@@ -1,0 +1,101 @@
+{{- if .Values.harbor.trivy.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "registry.fullname" . }}-trivy
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: trivy
+spec:
+  replicas: {{ .Values.harbor.trivy.replicas }}
+  selector:
+    matchLabels:
+      {{- include "registry.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: trivy
+  template:
+    metadata:
+      labels:
+        {{- include "registry.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: trivy
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "registry.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: trivy
+          image: {{ include "registry.trivyImage" . }}
+          imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+          args:
+            - --cache-dir
+            - {{ .Values.trivy.cacheDir }}
+            - --reports-dir
+            - {{ .Values.trivy.reportsDir }}
+            - --severity
+            - {{ .Values.trivy.severity }}
+            {{- if .Values.trivy.skipUpdate }}
+            - --skip-update
+            {{- end }}
+            {{- if .Values.trivy.ignoreUnfixed }}
+            - --ignore-unfixed
+            {{- end }}
+            {{- if .Values.trivy.insecure }}
+            - --insecure
+            {{- end }}
+            {{- if .Values.trivy.githubToken }}
+            - --github-token
+            - {{ .Values.trivy.githubToken }}
+            {{- end }}
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: SCANNER_TRIVY_CACHE_DIR
+              value: {{ .Values.trivy.cacheDir | quote }}
+            - name: SCANNER_TRIVY_REPORTS_DIR
+              value: {{ .Values.trivy.reportsDir | quote }}
+            - name: SCANNER_TRIVY_SEVERITY
+              value: {{ .Values.trivy.severity | quote }}
+            - name: SCANNER_TRIVY_IGNORE_UNFIXED
+              value: {{ .Values.trivy.ignoreUnfixed | quote }}
+            - name: SCANNER_TRIVY_SKIP_UPDATE
+              value: {{ .Values.trivy.skipUpdate | quote }}
+            - name: SCANNER_TRIVY_INSECURE
+              value: {{ .Values.trivy.insecure | quote }}
+            {{- if .Values.trivy.githubToken }}
+            - name: GITHUB_TOKEN
+              value: {{ .Values.trivy.githubToken | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.harbor.trivy.resources | nindent 12 }}
+          volumeMounts:
+            - name: cache
+              mountPath: {{ .Values.trivy.cacheDir }}
+            - name: reports
+              mountPath: {{ .Values.trivy.reportsDir }}
+          livenessProbe:
+            httpGet:
+              path: /probe/healthy
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /probe/ready
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+      volumes:
+        - name: cache
+          emptyDir: {}
+        - name: reports
+          emptyDir: {}
+{{- end }}

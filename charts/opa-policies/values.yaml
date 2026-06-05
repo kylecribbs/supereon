@@ -1,0 +1,26 @@
+# Default values for opa-policies chart
+# Enforcement modes: warn | enforce | dryrun
+
+enforcement:
+  # Global enforcement mode — overridden per constraint below
+  global: warn
+
+  podSecurity: warn
+  resourceLimits: warn
+  approvedImages: warn
+  networkPolicy: warn
+  noPrivileged: warn
+  readonlyRootfs: warn
+
+# Allowed image registries (for constraint-approved-images)
+allowedRegistries:
+  - "forge/*"
+  - "postgres:*"
+  - "prom/*"
+  - "grafana/*"
+  - "docker.io/library/*"
+
+# Required resource limits (for constraint-resource-limits)
+requiredLimits:
+  cpu: "2"
+  memory: "2Gi"

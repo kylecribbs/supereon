@@ -1,0 +1,101 @@
+{
+  "name": "@forge/vscode-extension",
+  "version": "0.1.0",
+  "displayName": "SecureAI Forge",
+  "description": "VS Code extension for the SecureAI Forge platform — init, build, deploy, manage compliance",
+  "publisher": "secureai",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:yaml",
+    "onCommand:forge.init",
+    "onCommand:forge.build",
+    "onCommand:forge.deploy",
+    "onCommand:forge.install",
+    "onCommand:forge.compliance"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "forge.init",
+        "title": "Forge: Init Project"
+      },
+      {
+        "command": "forge.build",
+        "title": "Forge: Build"
+      },
+      {
+        "command": "forge.deploy",
+        "title": "Forge: Deploy"
+      },
+      {
+        "command": "forge.install",
+        "title": "Forge: Install Library"
+      },
+      {
+        "command": "forge.compliance",
+        "title": "Forge: Compliance Status"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "forge-explorer",
+          "title": "Forge",
+          "icon": "$(cloud)"
+        }
+      ]
+    },
+    "views": {
+      "forge-explorer": [
+        {
+          "type": "tree",
+          "id": "forge.views.models",
+          "name": "Models"
+        },
+        {
+          "type": "tree",
+          "id": "forge.views.secrets",
+          "name": "Secrets"
+        },
+        {
+          "type": "tree",
+          "id": "forge.views.deployments",
+          "name": "Deployments"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Forge",
+      "properties": {
+        "forge.cliPath": {
+          "type": "string",
+          "default": "forge",
+          "description": "Path to the forge CLI executable"
+        },
+        "forge.gatewayUrl": {
+          "type": "string",
+          "default": "http://localhost:8080",
+          "description": "URL of the Forge Gateway API"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "watch": "node scripts/build.js --watch",
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.0"
+  }
+}

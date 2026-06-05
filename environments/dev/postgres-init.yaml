@@ -1,0 +1,65 @@
+# Dev environment PostgreSQL init scripts
+# These run on first database initialization to provide
+# developer-friendly defaults and seed data.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-dev-postgres-init
+  namespace: forge-dev
+  labels:
+    forge.sh/environment: dev
+    forge.sh/managed-by: kustomize
+data:
+  01_create_databases.sql: |
+    -- Dev databases for each service
+    CREATE DATABASE forge_users;
+    CREATE DATABASE forge_models;
+    CREATE DATABASE forge_audit;
+    CREATE DATABASE forge_metadata;
+
+    -- Grant all privileges to the app user
+    GRANT ALL PRIVILEGES ON DATABASE forge_users TO forge;
+    GRANT ALL PRIVILEGES ON DATABASE forge_models TO forge;
+    GRANT ALL PRIVILEGES ON DATABASE forge_audit TO forge;
+    GRANT ALL PRIVILEGES ON DATABASE forge_metadata TO forge;
+
+  02_create_roles.sql: |
+    -- Dev roles with permissive defaults
+    CREATE ROLE forge_dev WITH LOGIN PASSWORD 'forge_dev_password' SUPERUSER;
+    CREATE ROLE forge_readonly WITH LOGIN PASSWORD 'forge_readonly_password';
+
+    -- Grant dev role to app user
+    GRANT forge_dev TO forge;
+
+  03_seed_data.sql: |
+    -- Seed data for development
+    \c forge_users;
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      email VARCHAR(255) NOT NULL,
+      clearance VARCHAR(50) DEFAULT 'public',
+      department VARCHAR(100) DEFAULT 'platform',
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+
+    INSERT INTO users (email, clearance, department) VALUES
+      ('dev@forge.sh', 'confidential', 'platform'),
+      ('engineer@forge.sh', 'internal', 'engineering'),
+      ('admin@forge.sh', 'classified', 'security')
+    ON CONFLICT DO NOTHING;
+
+    \c forge_models;
+    CREATE TABLE IF NOT EXISTS models (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      version VARCHAR(50) NOT NULL,
+      status VARCHAR(50) DEFAULT 'active',
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+
+    INSERT INTO models (name, version, status) VALUES
+      ('gpt-4', '2026-05-01', 'active'),
+      ('claude-opus', '2026-05-01', 'active'),
+      ('llama-4', '2026-04-15', 'staging')
+    ON CONFLICT DO NOTHING;

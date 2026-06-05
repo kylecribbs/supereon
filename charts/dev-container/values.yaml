@@ -1,0 +1,28 @@
+# Default values for dev-container chart
+
+image:
+  repository: forge/dev
+  tag: "2026.5.0"
+  pullPolicy: IfNotPresent
+
+appName: ""
+environment: dev
+
+resources:
+  requests:
+    cpu: "1"
+    memory: "2Gi"
+  limits:
+    cpu: "2"
+    memory: "4Gi"
+
+persistence:
+  enabled: true
+  size: 10Gi
+
+# Source code mount
+sourcePath: "/workspace"
+
+networkPolicy:
+  enabled: true
+  allowAllIntraNamespace: true

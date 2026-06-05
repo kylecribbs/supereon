@@ -1,0 +1,45 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: forgeresourcelimits
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  crd:
+    spec:
+      names:
+        kind: ForgeResourceLimits
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            message:
+              type: string
+            cpuMax:
+              type: string
+            memoryMax:
+              type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package forgeresourcelimits
+
+        violation[{"msg": msg}] {
+          container := input.review.object.spec.containers[_]
+          not container.resources.limits
+          msg := sprintf("Container %v has no resource limits defined", [container.name])
+        }
+
+        violation[{"msg": msg}] {
+          container := input.review.object.spec.containers[_]
+          limits := container.resources.limits
+          not limits.cpu
+          msg := sprintf("Container %v has no CPU limit defined", [container.name])
+        }
+
+        violation[{"msg": msg}] {
+          container := input.review.object.spec.containers[_]
+          limits := container.resources.limits
+          not limits.memory
+          msg := sprintf("Container %v has no memory limit defined", [container.name])
+        }

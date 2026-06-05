@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-production-scan-policy
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+data:
+  scan-policy.yaml: |
+    # Production environment image scan policy
+    # Zero tolerance: block ANY vulnerability, regardless of severity
+
+    severity_threshold:
+      block: ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
+      warn: []  # No warnings — all severities block
+
+    # Exemptions — must be approved by the Security Team
+    # Format: [REQ-2026-XXXX]
+    exemptions:
+      # No exemptions allowed in production by default
+      # Each exemption requires a security team JIRA ticket
+
+    # Required scanners
+    scanners:
+      - trivy
+      - grype
+      # Production adds extra scanning
+      - snyk          # Snyk Open Source
+      - checkov       # Infrastructure as Code
+      - semgrep       # SAST for application code
+
+    # SBOM requirements
+    sbom:
+      required: true
+      format: cyclonedx-json
+      attestation: required  # Must be signed with cosign
+
+    # License compliance
+    license_check:
+      enabled: true
+      blocked_licenses:
+        - GPL-3.0
+        - GPL-2.0
+        - AGPL-3.0
+        - AGPL-1.0
+        - BUSL-1.1
+        - SSPL-1.0
+        - BSL-1.1
+      allowed_licenses:
+        - MIT
+        - Apache-2.0
+        - BSD-2-Clause
+        - BSD-3-Clause
+        - ISC
+        - MPL-2.0
+        - Unlicense
+
+    # Signature verification
+    image_signing:
+      required: true
+      key: "cosign.pub"  # Public key reference
+      keyless: true       # Allow keyless (OIDC) signing
+
+    # Actions on policy violation
+    on_blocked: "fail"    # Block the deployment
+    on_warn: "fail"       # Warnings also block in production
+
+  notes: |
+    PRODUCTION — ZERO TOLERANCE POLICY
+    All identified vulnerabilities, regardless of severity, will block
+    deployment to production. This includes:
+    - Known CVEs in any layer (OS, library, application)
+    - License violations
+    - Missing or unsigned SBOM
+    - Unacceptable license types
+    - Unsigned images

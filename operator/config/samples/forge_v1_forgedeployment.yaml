@@ -1,0 +1,27 @@
+apiVersion: forge.secureai-forge.io/v1
+kind: ForgeDeployment
+metadata:
+  labels:
+    app.kubernetes.io/name: forge-forgedeployment
+    app.kubernetes.io/managed-by: kustomize
+  name: forge-forgedeployment-sample
+spec:
+  appName: my-app
+  image: nginx
+  tag: "1.25"
+  environment: staging
+  namespace: forge-my-app-staging
+  replicas: 2
+  resources:
+    cpu: "1"
+    memory: 512Mi
+  claims:
+    sub: user-abc-123
+    email: developer@example.com
+    groups:
+    - platform-team
+    - forge-users
+    clearance: secret
+    department: engineering
+    project: forge-migration
+    mfaVerified: true

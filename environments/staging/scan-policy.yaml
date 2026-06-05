@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-staging-scan-policy
+  namespace: forge-staging
+  labels:
+    forge.sh/environment: staging
+    forge.sh/managed-by: kustomize
+data:
+  scan-policy.yaml: |
+    # Staging environment image scan policy
+    # Block: CRITICAL and HIGH severity CVEs
+    # Warn: MEDIUM and LOW severity CVEs
+
+    severity_threshold:
+      block: ["CRITICAL", "HIGH"]
+      warn: ["MEDIUM", "LOW"]
+
+    # Allow list for known false positives
+    exemptions:
+      - cve: CVE-2023-1234
+        reason: "False positive in base image layer"
+      - cve: CVE-2024-5678
+        reason: "Not exploitable in configuration"
+
+    # Required scanners
+    scanners:
+      - trivy
+      - grype
+
+    # SBOM requirements
+    sbom:
+      required: true
+      format: cyclonedx-json
+
+    # License compliance
+    license_check:
+      enabled: true
+      blocked_licenses:
+        - GPL-3.0
+        - AGPL-3.0
+        - BUSL-1.1
+
+    # Actions on policy violation
+    on_blocked: "fail"  # Block the deployment
+    on_warn: "log"      # Log warning but allow
+
+  notes: |
+    Staging scan policy blocks images with CRITICAL or HIGH severity
+    vulnerabilities. This is one step below production's zero-tolerance
+    policy, allowing teams to address MEDIUM/LOW issues during the
+    staging-to-production promotion window.

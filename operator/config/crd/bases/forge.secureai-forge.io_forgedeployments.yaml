@@ -1,0 +1,151 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.0
+  name: forgedeployments.forge.secureai-forge.io
+spec:
+  group: forge.secureai-forge.io
+  names:
+    kind: ForgeDeployment
+    listKind: ForgeDeploymentList
+    plural: forgedeployments
+    singular: forgedeployment
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.appName
+      name: App
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.healthy
+      name: Healthy
+      type: boolean
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: ForgeDeployment is the Schema for the forgedeployments API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: ForgeDeploymentSpec defines the desired state of ForgeDeployment.
+            properties:
+              appName:
+                description: AppName is the name of the app to deploy.
+                type: string
+              claims:
+                description: Claims are the user claims for attribution.
+                properties:
+                  clearance:
+                    description: Clearance is the user's clearance level.
+                    type: string
+                  department:
+                    description: Department is the user's department.
+                    type: string
+                  email:
+                    description: Email is the user's email.
+                    type: string
+                  groups:
+                    description: Groups are the user's group memberships.
+                    items:
+                      type: string
+                    type: array
+                  mfaVerified:
+                    description: MFAVerified indicates whether MFA was verified.
+                    type: boolean
+                  project:
+                    description: Project is the user's project.
+                    type: string
+                  sub:
+                    description: Sub is the subject identifier.
+                    type: string
+                required:
+                - clearance
+                - department
+                - email
+                - groups
+                - mfaVerified
+                - sub
+                type: object
+              environment:
+                description: Environment is the deployment environment.
+                type: string
+              image:
+                description: Image is the container image name.
+                type: string
+              namespace:
+                description: Namespace is the target namespace.
+                type: string
+              replicas:
+                description: Replicas is the number of pod replicas.
+                format: int32
+                type: integer
+              resources:
+                description: Resources defines resource requirements.
+                properties:
+                  cpu:
+                    type: string
+                  memory:
+                    type: string
+                  storage:
+                    type: string
+                type: object
+              tag:
+                description: Tag is the container image tag.
+                type: string
+            required:
+            - appName
+            - environment
+            - image
+            - namespace
+            - replicas
+            - tag
+            type: object
+          status:
+            description: ForgeDeploymentStatus defines the observed state of ForgeDeployment.
+            properties:
+              deploymentId:
+                description: DeploymentID is the unique deployment identifier.
+                type: string
+              error:
+                description: Error provides details if the deployment failed.
+                type: string
+              healthy:
+                description: Healthy indicates whether the deployment is healthy.
+                type: boolean
+              phase:
+                description: 'Phase is the current deployment phase: pending, building,
+                  scanning, deploying, running, failed.'
+                type: string
+              url:
+                description: URL is the external URL of the deployment.
+                type: string
+            required:
+            - deploymentId
+            - healthy
+            - phase
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

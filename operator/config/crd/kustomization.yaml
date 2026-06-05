@@ -1,0 +1,13 @@
+# This kustomization.yaml is used to generate CRD YAMLs from the Go types.
+# It is not meant to be applied directly.
+apiVersion: kustomize.config.k8s.io/v1
+kind: Kustomization
+
+resources: []
+# The following entries will be populated by `make generate` / controller-gen:
+# - bases/forge.secureai-forge.io_apps.yaml
+# - bases/forge.secureai-forge.io_modelregistries.yaml
+# - bases/forge.secureai-forge.io_secretrequests.yaml
+# - bases/forge.secureai-forge.io_approvalrequests.yaml
+# - bases/forge.secureai-forge.io_forgedeployments.yaml
+# - bases/forge.secureai-forge.io_accessrequests.yaml

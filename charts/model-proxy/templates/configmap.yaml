@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "model-proxy.fullname" . }}-config
+  labels:
+    {{- include "model-proxy.labels" . | nindent 4 }}
+data:
+  model-registry.yaml: |
+    {{- $environment := .Values.global.environment | default "dev" }}
+    {{- $registry := index .Values.modelRegistry $environment | default .Values.modelRegistry.dev }}
+    models:
+    {{- range $registry.models }}
+      - name: {{ .name }}
+        provider: {{ .provider }}
+        {{- if .endpoint }}
+        endpoint: {{ .endpoint }}
+        {{- end }}
+        enabled: {{ .enabled }}
+        {{- if .rateLimit }}
+        rateLimit: {{ .rateLimit }}
+        {{- end }}
+    {{- end }}
+
+  config.yaml: |
+    server:
+      port: {{ .Values.service.port }}
+    rateLimit:
+      enabled: {{ .Values.rateLimit.enabled }}
+      defaultRpm: {{ .Values.rateLimit.defaultRpm }}
+    guardrails:
+      enabled: {{ .Values.guardrails.enabled }}
+      piiDetection: {{ .Values.guardrails.piiDetection }}
+      injectionDetection: {{ .Values.guardrails.injectionDetection }}
+    cache:
+      enabled: {{ .Values.cache.enabled }}
+      ttlSeconds: {{ .Values.cache.ttlSeconds }}
+      maxSize: {{ .Values.cache.maxSize }}
+    audit:
+      enabled: {{ .Values.audit.enabled }}
+      logToStdout: {{ .Values.audit.logToStdout }}
+      logToDatabase: {{ .Values.audit.logToDatabase }}
+    credentials:
+      vault:
+        enabled: {{ .Values.credentials.vault.enabled }}
+        address: {{ .Values.credentials.vault.address }}
+      envVars:
+        enabled: {{ .Values.credentials.envVars.enabled }}

@@ -1,0 +1,52 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: forge
+      POSTGRES_USER: forge
+      POSTGRES_PASSWORD: forge
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forge -d forge"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  forge-ui:
+    build:
+      context: ../..
+      dockerfile: packages/forge-ui/Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      DATABASE_URL: postgresql://forge:forge@postgres:5432/forge
+      JWT_SECRET: dev-secret-change-in-production
+      ADMIN_PASSWORD: admin
+      MODEL_PROXY_URL: http://model-proxy:8080/v1
+      GATEWAY_API_URL: http://gateway-api:8080/gateway
+      FORGE_AGENT_TOKEN: dev-agent-token
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  workspace-agent:
+    build:
+      context: ../..
+      dockerfile: packages/workspace-agent/Dockerfile
+    ports:
+      - "8090:8090"
+    environment:
+      FORGE_AGENT_TOKEN: dev-agent-token
+      WORKSPACE_PATH: /workspace
+      PORT: 8090
+    volumes:
+      - workspace-data:/workspace
+
+volumes:
+  pgdata:
+  workspace-data:

@@ -1,0 +1,43 @@
+{
+  "name": "@forge/gateway-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SecureAI Forge Gateway API — Platform API microservice",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "test:integration": "echo 'No integration tests yet'",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "dev": "node --watch --import tsx src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@forge/shared": "workspace:*",
+    "@kubernetes/client-node": "^1.4.0",
+    "jose": "^6.2.3",
+    "pg": "^8.21.0",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.20.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.0"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  }
+}

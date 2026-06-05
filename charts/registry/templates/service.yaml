@@ -1,0 +1,195 @@
+# Harbor Core API service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-core
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: core
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+spec:
+  type: {{ .Values.harbor.service.type }}
+  ports:
+    - port: {{ .Values.harbor.service.port }}
+      targetPort: 8080
+      protocol: TCP
+      name: http
+    {{- if .Values.harbor.expose.tls.enabled }}
+    - port: {{ .Values.harbor.service.tlsPort }}
+      targetPort: 443
+      protocol: TCP
+      name: https
+    {{- end }}
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: core
+
+---
+# Harbor Portal UI service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-portal
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: portal
+spec:
+  type: {{ .Values.harbor.service.type }}
+  ports:
+    - port: {{ .Values.harbor.service.port }}
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: portal
+
+---
+# Docker Registry service (distribution)
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-docker
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: registry
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "5001"
+spec:
+  type: {{ .Values.harbor.service.type }}
+  ports:
+    - port: 5000
+      targetPort: 5000
+      protocol: TCP
+      name: registry
+    - port: 5001
+      targetPort: 5001
+      protocol: TCP
+      name: debug
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: registry
+
+---
+# Notary Server service
+{{- if .Values.harbor.notary.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-notary-server
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: notary-server
+spec:
+  type: {{ .Values.harbor.service.type }}
+  ports:
+    - port: 4443
+      targetPort: 4443
+      protocol: TCP
+      name: notary
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: notary-server
+{{- end }}
+
+---
+# Notary Signer service
+{{- if .Values.harbor.notary.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-notary-signer
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: notary-signer
+spec:
+  type: {{ .Values.harbor.service.type }}
+  ports:
+    - port: 7899
+      targetPort: 7899
+      protocol: TCP
+      name: signer
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: notary-signer
+{{- end }}
+
+---
+# Trivy scanner service
+{{- if .Values.harbor.trivy.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-trivy
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: trivy
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+spec:
+  type: {{ .Values.harbor.service.type }}
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: trivy
+{{- end }}
+
+---
+# Internal Redis service
+{{- if eq .Values.harbor.redis.type "internal" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-redis
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  type: ClusterIP
+  ports:
+    - port: 6379
+      targetPort: 6379
+      protocol: TCP
+      name: redis
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+{{- end }}
+
+---
+# Internal Database service
+{{- if eq .Values.harbor.database.type "internal" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "registry.fullname" . }}-database
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5432
+      targetPort: 5432
+      protocol: TCP
+      name: postgres
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+{{- end }}

@@ -1,0 +1,94 @@
+# Default values for postgres chart (dev-friendly, overridden per environment)
+
+replicaCount: 1
+
+image:
+  repository: postgres
+  tag: "17"
+  pullPolicy: IfNotPresent
+
+resources:
+  requests:
+    cpu: "2"
+    memory: "4Gi"
+  limits:
+    cpu: "8"
+    memory: "16Gi"
+
+postgres:
+  # Core config
+  maxConnections: 200
+  sharedBuffers: "2GB"
+  effectiveCacheSize: "6GB"
+  workMem: "64MB"
+
+  # Extensions to install (only those available in standard postgres:17 image).
+  # Third-party extensions (pgvector, pgmq, pg_cron, pg_net, pgaudit, pg_partman)
+  # require a custom image build — remove the comment prefix to enable when available.
+  extensions:
+    - pgcrypto
+    - pg_stat_statements
+    - pg_trgm
+    - ltree
+    - uuid_ossp
+    - fuzzystrmatch
+    - citext
+    - unaccent
+    - hstore
+    - btree_gin
+    - btree_gist
+    - tablefunc
+    - tcn
+    # Third-party extensions (need custom postgres image):
+    # - pgvector
+    # - pgmq
+    # - pg_cron
+    # - pg_net
+    # - pgaudit
+    # - pg_partman
+
+  # Patroni HA config
+  patroni:
+    enabled: false
+    replicas: 2
+    synchronousReplication: false
+
+  # pgBackRest backup config
+  backup:
+    enabled: false
+    schedule: "0 2 * * *"
+    retention: 7
+
+  # PgBouncer connection pooling
+  pgbouncer:
+    enabled: false
+    poolMode: transaction
+    maxClientConnections: 1000
+    defaultPoolSize: 20
+
+  # Audit logging
+  audit:
+    enabled: false
+    logLevel: "ddl,role,read,write"
+
+# Authentication
+auth:
+  username: forge
+  password: ""  # Auto-generated if empty; set via --set or external secrets
+  database: forge
+  existingSecret: ""  # Use existing secret instead of auto-generated
+
+persistence:
+  enabled: true
+  size: 50Gi
+  storageClass: ""
+
+networkPolicy:
+  enabled: true
+
+service:
+  type: ClusterIP
+  port: 5432
+
+monitoring:
+  enabled: true

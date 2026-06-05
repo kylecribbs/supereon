@@ -1,0 +1,19 @@
+{
+  "name": "{{ name }}",
+  "version": "{{ version }}",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "dev": "ts-node --esm src/main.ts"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/express": "^5.0.0",
+    "typescript": "^5.8.3"
+  }
+}

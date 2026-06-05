@@ -1,0 +1,90 @@
+{{- if and .Values.harbor.persistence.enabled .Values.harbor.persistence.persistentVolumeClaim.registry }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "registry.fullname" . }}-registry
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: registry
+  annotations:
+    "helm.sh/resource-policy": {{ .Values.harbor.persistence.resourcePolicy | quote }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.harbor.persistence.persistentVolumeClaim.registry.size }}
+  {{- if .Values.harbor.persistence.persistentVolumeClaim.registry.storageClass }}
+  storageClassName: {{ .Values.harbor.persistence.persistentVolumeClaim.registry.storageClass }}
+  {{- end }}
+{{- end }}
+
+---
+{{- if and .Values.harbor.persistence.enabled .Values.harbor.persistence.persistentVolumeClaim.jobservice }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "registry.fullname" . }}-jobservice
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: jobservice
+  annotations:
+    "helm.sh/resource-policy": {{ .Values.harbor.persistence.resourcePolicy | quote }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.harbor.persistence.persistentVolumeClaim.jobservice.size }}
+  {{- if .Values.harbor.persistence.persistentVolumeClaim.jobservice.storageClass }}
+  storageClassName: {{ .Values.harbor.persistence.persistentVolumeClaim.jobservice.storageClass }}
+  {{- end }}
+{{- end }}
+
+---
+{{- if and .Values.harbor.persistence.enabled (eq .Values.harbor.redis.type "internal") .Values.harbor.persistence.persistentVolumeClaim.redis }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "registry.fullname" . }}-redis
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+  annotations:
+    "helm.sh/resource-policy": {{ .Values.harbor.persistence.resourcePolicy | quote }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.harbor.persistence.persistentVolumeClaim.redis.size }}
+  {{- if .Values.harbor.persistence.persistentVolumeClaim.redis.storageClass }}
+  storageClassName: {{ .Values.harbor.persistence.persistentVolumeClaim.redis.storageClass }}
+  {{- end }}
+{{- end }}
+
+---
+{{- if and .Values.harbor.persistence.enabled (eq .Values.harbor.database.type "internal") .Values.harbor.persistence.persistentVolumeClaim.database }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "registry.fullname" . }}-database
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+  annotations:
+    "helm.sh/resource-policy": {{ .Values.harbor.persistence.resourcePolicy | quote }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.harbor.persistence.persistentVolumeClaim.database.size }}
+  {{- if .Values.harbor.persistence.persistentVolumeClaim.database.storageClass }}
+  storageClassName: {{ .Values.harbor.persistence.persistentVolumeClaim.database.storageClass }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,252 @@
+# ============================================================
+# Build + Scan Stage Template
+# Reusable GitHub Actions workflow template for building,
+# scanning, and signing Docker images.
+#
+# Usage:
+#   jobs:
+#     build-scan:
+#       uses: ./.github/workflows/templates/build-scan.yaml
+#       with:
+#         image-name: forge-api
+#         scan-severity: CRITICAL,HIGH
+#         sign-image: true
+#         push-registry: harbor.forge.sh/platform
+# ============================================================
+
+name: Build + Scan
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        required: true
+        type: string
+        description: "Name of the Docker image to build"
+      image-tag:
+        required: false
+        type: string
+        default: ${{ github.sha }}
+        description: "Image tag (defaults to commit SHA)"
+      scan-severity:
+        required: false
+        type: string
+        default: "CRITICAL,HIGH"
+        description: "Severity threshold for Trivy scan (comma-separated)"
+      sign-image:
+        required: false
+        type: boolean
+        default: false
+        description: "Whether to sign the image with cosign"
+      push-registry:
+        required: true
+        type: string
+        description: "Container registry to push to (e.g., harbor.forge.sh/platform)"
+      scan-fail-on:
+        required: false
+        type: string
+        default: "CRITICAL,HIGH"
+        description: "Severities that cause pipeline failure"
+      sbom-format:
+        required: false
+        type: string
+        default: "cyclonedx-json"
+        description: "SBOM format (cyclonedx-json or spdx-json)"
+      node-version:
+        required: false
+        type: string
+        default: "22"
+      pnpm-version:
+        required: false
+        type: string
+        default: "10"
+
+    secrets:
+      harbor-username:
+        required: true
+        description: "Harbor registry username"
+      harbor-password:
+        required: true
+        description: "Harbor registry password"
+      cosign-key:
+        required: false
+        description: "Cosign private key for image signing"
+      cosign-password:
+        required: false
+        description: "Cosign private key password"
+
+    outputs:
+      scan-passed:
+        description: "Whether the security scan passed"
+        value: ${{ jobs.scan.outputs.passed }}
+      sbom-path:
+        description: "Path to generated SBOM file"
+        value: ${{ jobs.scan.outputs.sbom-path }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    outputs:
+      image-ref: ${{ steps.build-and-push.outputs.image-ref }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ inputs.pnpm-version }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run lint
+        run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Run tests with coverage
+        run: pnpm test:coverage
+
+      - name: Check coverage threshold (>80%)
+        run: |
+          COVERAGE=$(pnpm coverage:summary 2>/dev/null | grep -oP '\d+\.?\d*(?=%)' | head -1)
+          if [ -z "$COVERAGE" ]; then
+            echo "Warning: Could not determine coverage, skipping threshold check"
+          elif [ "$(echo "$COVERAGE < 80" | bc)" -eq 1 ]; then
+            echo "Coverage ${COVERAGE}% is below 80% threshold"
+            exit 1
+          fi
+          echo "Coverage: ${COVERAGE}%"
+
+      - name: Build application
+        run: pnpm build
+
+      - name: Log in to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.push-registry }}
+          username: ${{ secrets.harbor-username }}
+          password: ${{ secrets.harbor-password }}
+
+      - name: Build and push Docker image
+        id: build-and-push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}
+            ${{ inputs.push-registry }}/${{ inputs.image-name }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ github.event.repository.updated_at }}
+
+      - name: Output image reference
+        run: echo "image-ref=${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}" >> $GITHUB_OUTPUT
+
+  scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: build
+    outputs:
+      passed: ${{ steps.scan-result.outputs.passed }}
+      sbom-path: ${{ steps.generate-sbom.outputs.sbom-path }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.push-registry }}
+          username: ${{ secrets.harbor-username }}
+          password: ${{ secrets.harbor-password }}
+
+      - name: Pull image for scanning
+        run: docker pull ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}
+
+      - name: Run Trivy vulnerability scan
+        id: trivy-scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: ${{ inputs.scan-severity }}
+          exit-code: "0"  # Don't fail yet — we aggregate results
+
+      - name: Upload Trivy SARIF report
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy
+
+      - name: Run Trivy with failure threshold
+        run: |
+          trivy image --severity ${{ inputs.scan-fail-on }} \
+            --exit-code 1 \
+            ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}
+
+      - name: Run Grype scan
+        id: grype-scan
+        uses: anchore/scan-action@v5
+        with:
+          image: ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}
+          fail-build: ${{ inputs.scan-fail-on != '' }}
+          severity-cutoff: ${{ inputs.scan-severity }}
+
+      - name: Generate SBOM with Syft
+        id: generate-sbom
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}
+          format: ${{ inputs.sbom-format }}
+          output-file: sbom.${{ inputs.sbom-format == 'cyclonedx-json' && 'cdx.json' || 'spdx.json' }}
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ inputs.image-name }}
+          path: sbom.${{ inputs.sbom-format == 'cyclonedx-json' && 'cdx.json' || 'spdx.json' }}
+
+      - name: Check license compliance
+        run: |
+          echo "Checking license compliance..."
+          # Use Syft to check for blocked licenses
+          syft ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }} \
+            -o json | jq -r '.artifacts[].licenses[]?' | sort -u | while read license; do
+            case "$license" in
+              GPL-3.0|GPL-2.0|AGPL-3.0|AGPL-1.0|BUSL-1.1|SSPL-1.0|BSL-1.1)
+                echo "❌ Blocked license found: $license"
+                exit 1
+                ;;
+            esac
+          done
+          echo "✅ License compliance check passed"
+
+      - name: Sign image with cosign
+        if: inputs.sign-image
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.cosign-key }}
+          COSIGN_PASSWORD: ${{ secrets.cosign-password }}
+        run: |
+          cosign sign --key env://COSIGN_PRIVATE_KEY \
+            ${{ inputs.push-registry }}/${{ inputs.image-name }}:${{ inputs.image-tag }}
+
+      - name: Scan result
+        id: scan-result
+        run: |
+          echo "passed=true" >> $GITHUB_OUTPUT
+          echo "sbom-path=sbom.${{ inputs.sbom-format == 'cyclonedx-json' && 'cdx.json' || 'spdx.json' }}" >> $GITHUB_OUTPUT

@@ -1,0 +1,78 @@
+# Production environment values for forge-platform Helm chart
+# Focus: security, reliability, observability, compliance
+
+global:
+  environment: production
+  namespace: forge-production
+  monitoring:
+    enabled: true
+
+postgres:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: "16"
+      memory: "32Gi"
+    limits:
+      cpu: "32"
+      memory: "64Gi"
+  patroni:
+    enabled: true
+    replicas: 2
+    synchronousReplication: true  # Sync replicas for production
+  backup:
+    enabled: true
+    schedule: "continuous"  # Continuous WAL archiving for PITR
+    retention: 90
+  pgbouncer:
+    enabled: true
+    poolMode: transaction
+    maxClientConnections: 1000
+    defaultPoolSize: 50
+  audit:
+    enabled: true
+    logLevel: "ddl,role,read,write,function"  # Full pgaudit
+  persistence:
+    size: 500Gi
+  postgres:
+    maxConnections: 600
+    sharedBuffers: "16GB"
+    effectiveCacheSize: "48GB"
+    workMem: "128MB"
+
+modelProxy:
+  credentials:
+    vault:
+      enabled: true
+  rateLimit:
+    defaultRpm: 200
+  guardrails:
+    piiDetection: true
+    injectionDetection: true
+  audit:
+    logToDatabase: true
+  cache:
+    enabled: true
+    ttlSeconds: 600
+
+gatewayApi:
+  auth:
+    devMode: false
+    oidc:
+      enabled: true
+  abac:
+    enforcement: strict
+  ingress:
+    enabled: true
+    tls:
+      enabled: true
+
+opaPolicies:
+  enforcement: strict
+  scanGate: "any"  # Zero tolerance — block any CVE
+
+monitoring:
+  prometheus:
+    retention: "90d"
+    persistence:
+      size: 200Gi

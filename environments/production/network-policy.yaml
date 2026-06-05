@@ -1,0 +1,159 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-default-deny-all
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  # Default-deny: no ingress or egress allowed unless explicitly permitted
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-allow-healthchecks
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchExpressions:
+      - key: forge.sh/tier
+        operator: In
+        values: [frontend, backend]
+  policyTypes:
+    - Ingress
+  ingress:
+    # Allow kubelet health checks (liveness, readiness, startup)
+    - ports:
+        - port: 8080
+          protocol: TCP
+        - port: 8443
+          protocol: TCP
+      from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-allow-api-to-backend
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchLabels:
+      forge.sh/tier: backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              forge.sh/tier: frontend
+      ports:
+        - port: 8080
+          protocol: TCP
+        - port: 8443
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-allow-backend-to-db
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              forge.sh/tier: backend
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 6432  # PgBouncer
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-allow-backend-to-model-proxy
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: model-proxy
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              forge.sh/tier: backend
+      ports:
+        - port: 50051  # gRPC
+          protocol: TCP
+        - port: 8080   # HTTP
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-allow-istio-sidecars
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchLabels:
+      sidecar.istio.io/inject: "true"
+  policyTypes:
+    - Ingress
+    - Egress
+  # Istio sidecar management traffic
+  ingress:
+    - from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              istio: pilot
+      ports:
+        - port: 15012
+          protocol: TCP
+        - port: 15017
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              istio: pilot
+      ports:
+        - port: 15012
+          protocol: TCP
+        - port: 15017
+          protocol: TCP

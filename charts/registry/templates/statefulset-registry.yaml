@@ -1,0 +1,140 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "registry.fullname" . }}-registry
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: registry
+spec:
+  replicas: {{ .Values.harbor.registry.replicas }}
+  serviceName: {{ include "registry.fullname" . }}-docker
+  selector:
+    matchLabels:
+      {{- include "registry.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: registry
+  template:
+    metadata:
+      labels:
+        {{- include "registry.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: registry
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "registry.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        # Registry container — Docker distribution
+        - name: registry
+          image: {{ include "registry.image" . }}
+          imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+          command:
+            - /usr/bin/registry
+            - serve
+            - /etc/registry/config.yml
+          ports:
+            - containerPort: 5000
+              name: registry
+              protocol: TCP
+            - containerPort: 5001
+              name: debug
+              protocol: TCP
+          env:
+            - name: REGISTRY_HTTP_ADDR
+              value: :5000
+            - name: REGISTRY_VERSION
+              value: v2.12.0
+          resources:
+            {{- toYaml .Values.harbor.registry.resources | nindent 12 }}
+          volumeMounts:
+            - name: registry-config
+              mountPath: /etc/registry
+            - name: registry-storage
+              mountPath: /storage
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5000
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5000
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+
+        # Registry Controller — manages health and config
+        - name: registryctl
+          image: {{ include "registry.image" . }}
+          imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+          command:
+            - /usr/bin/registryctl
+            - serve
+            - /etc/registry/config.yml
+          ports:
+            - containerPort: 8080
+              name: ctl
+              protocol: TCP
+          env:
+            - name: CORE_URL
+              value: http://{{ include "registry.fullname" . }}-core:{{ .Values.harbor.service.port }}
+            - name: REGISTRYCTL_SERVER_PORT
+              value: "8080"
+          resources:
+            {{- toYaml .Values.harbor.registry.resources | nindent 12 }}
+          volumeMounts:
+            - name: registry-config
+              mountPath: /etc/registry
+            - name: registry-storage
+              mountPath: /storage
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: ctl
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: ctl
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+
+      volumes:
+        - name: registry-config
+          configMap:
+            name: {{ include "registry.fullname" . }}-config
+            items:
+              - key: registry-config.yml
+                path: config.yml
+
+  {{- if .Values.harbor.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: registry-storage
+        labels:
+          {{- include "registry.labels" . | nindent 10 }}
+          app.kubernetes.io/component: registry
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.harbor.persistence.persistentVolumeClaim.registry.size }}
+      {{- if .Values.harbor.persistence.persistentVolumeClaim.registry.storageClass }}
+        storageClassName: {{ .Values.harbor.persistence.persistentVolumeClaim.registry.storageClass }}
+      {{- end }}
+  {{- end }}

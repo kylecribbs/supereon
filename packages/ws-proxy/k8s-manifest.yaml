@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ws-proxy
+  namespace: forge-ui
+  labels:
+    app: ws-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ws-proxy
+  template:
+    metadata:
+      labels:
+        app: ws-proxy
+        app.kubernetes.io/name: forge-ui
+    spec:
+      containers:
+        - name: ws-proxy
+          image: forge/ws-proxy:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: ws
+          env:
+            - name: PORT
+              value: "8080"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: forge-ui-jwt
+                  key: JWT_SECRET
+            - name: DATABASE_URL
+              value: "postgresql://forge:pcXlmSLRcCkQAJ5IcbPf75F2YXZsXnXH@postgres.shared-services.svc.cluster.local:5432/forge"
+          resources:
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ws-proxy
+  namespace: forge-ui
+  labels:
+    app: ws-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+      name: ws
+  selector:
+    app: ws-proxy

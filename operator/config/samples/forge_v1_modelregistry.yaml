@@ -1,0 +1,43 @@
+apiVersion: forge.secureai-forge.io/v1
+kind: ModelRegistry
+metadata:
+  labels:
+    app.kubernetes.io/name: forge-modelregistry
+    app.kubernetes.io/managed-by: kustomize
+  name: forge-modelregistry-sample
+spec:
+  environments:
+    development:
+      models:
+      - name: gpt-4
+        provider: openai
+        modelId: gpt-4-turbo
+        endpoint: https://api.openai.com/v1
+        enabled: true
+        rateLimit: 100
+        approvedBy: admin@example.com
+        approvedAt: "2025-01-15T10:00:00Z"
+        blockCuiInOutput: true
+        costPerTokenInput: 0.01
+        costPerTokenOutput: 0.03
+      - name: claude-3
+        provider: anthropic
+        modelId: claude-3-sonnet-20240229
+        endpoint: https://api.anthropic.com/v1
+        enabled: true
+        rateLimit: 50
+        approvedBy: admin@example.com
+        approvedAt: "2025-01-15T10:00:00Z"
+        blockCuiInOutput: true
+        costPerTokenInput: 0.015
+        costPerTokenOutput: 0.075
+    production:
+      models:
+      - name: gpt-4
+        provider: openai
+        modelId: gpt-4-turbo
+        endpoint: https://api.openai.com/v1
+        enabled: false
+        approvedBy: admin@example.com
+        approvedAt: "2025-02-01T10:00:00Z"
+        blockCuiInOutput: true

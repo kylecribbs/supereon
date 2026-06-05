@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gateway-api.fullname" . }}-config
+  labels:
+    {{- include "gateway-api.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    server:
+      port: {{ .Values.service.port }}
+    auth:
+      oidc:
+        enabled: {{ .Values.auth.oidc.enabled }}
+        issuerUrl: "{{ .Values.auth.oidc.issuerUrl }}"
+        clientId: "{{ .Values.auth.oidc.clientId }}"
+        jwksUri: "{{ .Values.auth.oidc.jwksUri }}"
+      devMode: {{ .Values.auth.devMode }}
+    abac:
+      policies:
+{{ toYaml .Values.abac.policies | nindent 8 }}
+    rbac:
+      groupMappings:
+{{ toYaml .Values.rbac.groupMappings | nindent 8 }}
+      defaultRole: {{ .Values.rbac.defaultRole }}
+    modelRegistry:
+      configPath: "{{ .Values.modelRegistry.configPath }}"

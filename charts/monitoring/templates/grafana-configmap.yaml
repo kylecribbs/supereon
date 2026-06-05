@@ -1,0 +1,176 @@
+{{- if .Values.grafana.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "monitoring.fullname" . }}-grafana-config
+  labels:
+    {{- include "monitoring.labels" . | nindent 4 }}
+    app.kubernetes.io/component: grafana
+data:
+  grafana.ini: |
+    [server]
+    root_url = %(protocol)s://%(domain)s:%(http_port)s/
+    serve_from_sub_path = true
+
+    [auth]
+    disable_login_form = false
+
+    [auth.anonymous]
+    enabled = true
+    org_role = Viewer
+
+    [security]
+    admin_user = admin
+    {{- if .Values.grafana.adminPassword }}
+    admin_password = {{ .Values.grafana.adminPassword }}
+    {{- end }}
+
+    [dashboards]
+    default_home_dashboard_path = /etc/grafana/provisioning/dashboards/forge-platform.json
+
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://{{ include "monitoring.fullname" . }}-prometheus:9090
+        isDefault: true
+        editable: false
+
+  dashboard-providers.yaml: |
+    apiVersion: 1
+    providers:
+      - name: 'SecureAI Dashboards'
+        orgId: 1
+        folder: 'SecureAI'
+        type: file
+        disableDeletion: true
+        editable: false
+        options:
+          path: /etc/grafana/provisioning/dashboards
+
+  forge-platform.json: |
+    {
+      "title": "Forge Platform Overview",
+      "uid": "forge-platform",
+      "version": 1,
+      "schemaVersion": 38,
+      "tags": ["secureai", "platform"],
+      "timezone": "browser",
+      "panels": [
+        {
+          "title": "CPU Usage",
+          "type": "gauge",
+          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"forge-platform\"}[5m]))", "legendFormat": "CPU"}
+          ]
+        },
+        {
+          "title": "Memory Usage",
+          "type": "gauge",
+          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0},
+          "targets": [
+            {"expr": "sum(container_memory_working_set_bytes{namespace=\"forge-platform\"}) / 1024 / 1024", "legendFormat": "Memory (MB)"}
+          ]
+        },
+        {
+          "title": "Request Rate",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(gateway_api_requests_total[5m]))", "legendFormat": "Gateway API"},
+            {"expr": "sum(rate(model_proxy_requests_total[5m]))", "legendFormat": "Model Proxy"}
+          ]
+        }
+      ]
+    }
+
+  postgres.json: |
+    {
+      "title": "PostgreSQL Overview",
+      "uid": "postgres",
+      "version": 1,
+      "schemaVersion": 38,
+      "tags": ["secureai", "postgres"],
+      "timezone": "browser",
+      "panels": [
+        {
+          "title": "Active Connections",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "pg_stat_activity_count{datname=~\"forge|postgres\"}", "legendFormat": "{{ `{{datname}}` }}"}
+          ]
+        },
+        {
+          "title": "Transactions",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "rate(pg_stat_database_xact_commit[5m])", "legendFormat": "Commits"},
+            {"expr": "rate(pg_stat_database_xact_rollback[5m])", "legendFormat": "Rollbacks"}
+          ]
+        }
+      ]
+    }
+
+  model-proxy.json: |
+    {
+      "title": "Model Proxy Metrics",
+      "uid": "model-proxy",
+      "version": 1,
+      "schemaVersion": 38,
+      "tags": ["secureai", "model-proxy"],
+      "timezone": "browser",
+      "panels": [
+        {
+          "title": "Requests per Minute",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(model_proxy_requests_total[1m])) * 60", "legendFormat": "RPM"}
+          ]
+        },
+        {
+          "title": "Cache Hit Ratio",
+          "type": "gauge",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "sum(model_proxy_cache_hits_total) / (sum(model_proxy_cache_hits_total) + sum(model_proxy_cache_misses_total)) * 100", "legendFormat": "Hit Ratio %"}
+          ]
+        }
+      ]
+    }
+
+  gateway-api.json: |
+    {
+      "title": "Gateway API Metrics",
+      "uid": "gateway-api",
+      "version": 1,
+      "schemaVersion": 38,
+      "tags": ["secureai", "gateway-api"],
+      "timezone": "browser",
+      "panels": [
+        {
+          "title": "Request Rate by Status",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(gateway_api_requests_total{status=~\"2..\"}[5m]))", "legendFormat": "2xx"},
+            {"expr": "sum(rate(gateway_api_requests_total{status=~\"4..\"}[5m]))", "legendFormat": "4xx"},
+            {"expr": "sum(rate(gateway_api_requests_total{status=~\"5..\"}[5m]))", "legendFormat": "5xx"}
+          ]
+        },
+        {
+          "title": "P99 Latency",
+          "type": "graph",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "histogram_quantile(0.99, sum(rate(gateway_api_request_duration_seconds_bucket[5m])) by (le))", "legendFormat": "P99"}
+          ]
+        }
+      ]
+    }
+{{- end }}

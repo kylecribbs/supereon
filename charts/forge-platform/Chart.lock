@@ -1,0 +1,27 @@
+dependencies:
+- name: postgres
+  repository: file://../postgres
+  version: 0.1.0
+- name: model-proxy
+  repository: file://../model-proxy
+  version: 0.1.0
+- name: gateway-api
+  repository: file://../gateway-api
+  version: 0.1.0
+- name: monitoring
+  repository: file://../monitoring
+  version: 0.1.0
+- name: vault
+  repository: file://../vault
+  version: 0.1.0
+- name: registry
+  repository: file://../registry
+  version: 0.1.0
+- name: forge-ui
+  repository: file://../forge-ui
+  version: 0.1.0
+- name: workspace-agent
+  repository: file://../workspace-agent
+  version: 0.1.0
+digest: sha256:6866e3ab53327103f4351aada7945b370b0c6d0f9ab9dfe3c64f478ac38c0aa4
+generated: "2026-05-25T18:41:32.046886-06:00"

@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: approved-libs
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "forge-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: library-registry
+data:
+  libraries.json: |
+    {
+      "python": [
+        {"name": "fastapi", "versionRange": ">=0.100.0", "license": "MIT", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "pydantic", "versionRange": ">=2.0.0", "license": "MIT", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "sqlalchemy", "versionRange": ">=2.0.0", "license": "MIT", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "httpx", "versionRange": ">=0.24.0", "license": "BSD-3", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "psycopg2-binary", "versionRange": ">=2.9.0", "license": "LGPL-3.0", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "langchain", "versionRange": ">=0.1.0", "license": "MIT", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "numpy", "versionRange": ">=1.24.0", "license": "BSD-3", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "pandas", "versionRange": ">=2.0.0", "license": "BSD-3", "approvedBy": "platform-team", "approvedAt": "2026-01-01"}
+      ],
+      "node": [
+        {"name": "express", "versionRange": ">=4.18.0", "license": "MIT", "approvedBy": "platform-team", "approvedAt": "2026-01-01"},
+        {"name": "fastify", "versionRange": ">=4.0.0", "license": "MIT", "approvedBy": "platform-team", "approvedAt": "2026-01-01"}
+      ]
+    }

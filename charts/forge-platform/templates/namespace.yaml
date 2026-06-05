@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "forge-platform.labels" . | nindent 4 }}
+    pod-security.kubernetes.io/enforce: restricted

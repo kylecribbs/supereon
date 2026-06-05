@@ -1,0 +1,39 @@
+{
+  "name": "@forge/model-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SecureAI Forge Model Proxy — In-cluster AI model access gateway",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "test:integration": "echo 'No integration tests yet'",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "dev": "node --watch --import tsx src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.750.0",
+    "@forge/shared": "workspace:*",
+    "jose": "^6.2.3",
+    "pg": "^8.13.0",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.11.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.0"
+  }
+}

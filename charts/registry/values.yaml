@@ -1,0 +1,267 @@
+# Default values for registry chart (dev-friendly, overridden per environment)
+# Harbor container registry with Notary signing and Trivy scanning
+
+# Global settings
+global:
+  environment: dev
+  namespace: forge-platform
+
+# Harbor configuration
+harbor:
+  image:
+    registry: docker.io
+    repository: goharbor/harbor
+    tag: v2.12.0
+    pullPolicy: IfNotPresent
+
+  # Core service — Harbor API
+  core:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+  # Portal — Harbor UI
+  portal:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+
+  # Registry — Docker registry backend
+  registry:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+  # Job service — async tasks, replication, GC
+  jobservice:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+  # Trivy — vulnerability scanner
+  trivy:
+    enabled: true
+    replicas: 1
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+
+  # Notary — content trust / image signing
+  notary:
+    enabled: true
+    server:
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+    signer:
+      replicas: 1
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+
+  # Database configuration
+  database:
+    type: internal  # internal or external
+    internal:
+      username: harbor
+      password: ""  # Auto-generated if empty
+      database: harbor
+      persistence:
+        enabled: true
+        size: 2Gi
+        storageClass: ""
+    external:
+      host: ""
+      port: 5432
+      username: harbor
+      password: ""
+      database: harbor
+      sslmode: disable
+
+  # Redis configuration
+  redis:
+    type: internal  # internal or external
+    internal:
+      persistence:
+        enabled: true
+        size: 1Gi
+        storageClass: ""
+    external:
+      address: ""
+
+  # Storage configuration
+  persistence:
+    enabled: true
+    resourcePolicy: "keep"
+    persistentVolumeClaim:
+      registry:
+        storageClass: ""
+        size: 20Gi
+      jobservice:
+        storageClass: ""
+        size: 1Gi
+      database:
+        storageClass: ""
+        size: 2Gi
+      redis:
+        storageClass: ""
+        size: 1Gi
+
+  # Service settings
+  service:
+    type: ClusterIP
+    port: 80
+    tlsPort: 443
+
+  # Ingress
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: harbor.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+
+  # Exposure strategy
+  expose:
+    type: clusterIP  # ingress, clusterIP, nodePort, loadBalancer
+    tls:
+      enabled: false
+      auto:
+        commonName: ""
+      certSource: auto  # auto, secret, none
+
+  # Auth
+  adminPassword: "Harbor12345"
+  coreSecret: ""  # Auto-generated if empty
+  jobserviceSecret: ""  # Auto-generated if empty
+
+  # Garbage collection
+  gc:
+    enabled: true
+    schedule: "0 2 * * *"
+    history:
+      # Number of successful/failed jobs to retain
+      successfulJobsLimit: 3
+      failedJobsLimit: 1
+
+  # Image signing enforcement
+  cosign:
+    enabled: true
+
+  # Network policy
+  networkPolicy:
+    enabled: true
+
+# Trivy scanner configuration
+trivy:
+  image:
+    repository: goharbor/trivy-adapter
+    tag: v2.12.0
+  cacheDir: /home/scanner/.cache/trivy
+  reportsDir: /home/scanner/.cache/reports
+  githubToken: ""  # Optional: for higher rate limits
+  skipUpdate: false
+  severity: "UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL"
+  ignoreUnfixed: false
+  insecure: false
+
+# Notary configuration
+notary:
+  server:
+    image:
+      repository: goharbor/notary-server-photon
+      tag: v2.12.0
+    logLevel: info
+    auth:
+      enabled: true
+  signer:
+    image:
+      repository: goharbor/notary-signer-photon
+      tag: v2.12.0
+    logLevel: info
+  tls:
+    enabled: false
+    existingSecret: ""
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Environment-specific overrides
+production:
+  harbor:
+    core:
+      replicas: 2
+      resources:
+        requests:
+          cpu: 500m
+          memory: 512Mi
+        limits:
+          cpu: 1000m
+          memory: 1Gi
+    portal:
+      replicas: 2
+    registry:
+      replicas: 2
+      resources:
+        requests:
+          cpu: 500m
+          memory: 512Mi
+        limits:
+          cpu: 1000m
+          memory: 1Gi
+    jobservice:
+      replicas: 2
+    trivy:
+      replicas: 2
+    persistence:
+      persistentVolumeClaim:
+        registry:
+          size: 100Gi
+        jobservice:
+          size: 5Gi
+    database:
+      type: external
+    redis:
+      type: external
+    cosign:
+      enabled: true

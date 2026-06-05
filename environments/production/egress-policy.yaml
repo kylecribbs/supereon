@@ -1,0 +1,169 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-egress-default-deny
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  # Default-deny all egress — specific allowances below
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-egress-dns
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-egress-monitoring
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    # Prometheus remote write
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forge-monitoring
+      ports:
+        - port: 9090  # Prometheus
+          protocol: TCP
+        - port: 4317  # OTLP gRPC
+          protocol: TCP
+        - port: 4318  # OTLP HTTP
+          protocol: TCP
+        - port: 8428  # VictoriaMetrics
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-egress-harbor
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [model-proxy, postgres, gateway-api]
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forge-registry
+      ports:
+        - port: 443
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-egress-vault
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [model-proxy, gateway-api]
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forge-vault
+      ports:
+        - port: 8200  # Vault API
+          protocol: TCP
+        - port: 8201  # Vault cluster
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-egress-object-storage
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: postgres
+  policyTypes:
+    - Egress
+  egress:
+    # WAL-G / pgBackRest needs S3-compatible storage access
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8  # Internal S3-compatible storage
+      ports:
+        - port: 443
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forge-production-egress-ai-providers
+  namespace: forge-production
+  labels:
+    forge.sh/environment: production
+    forge.sh/managed-by: kustomize
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: model-proxy
+  policyTypes:
+    - Egress
+  egress:
+    # Approved AI provider API endpoints only
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - port: 443
+          protocol: TCP

@@ -1,0 +1,58 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Go
+operator/bin/
+operator/tmp/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test
+coverage/
+test-results/
+
+# Docker
+*.dockerignore
+
+# Helm
+charts/*/charts/
+charts/*/values-dev-override.yaml
+charts/*/values-staging-override.yaml
+charts/*/values-prod-override.yaml
+
+# Secrets — NEVER commit these
+**/secrets/
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+sealed-secrets.yaml
+
+# Terraform state (if used)
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*

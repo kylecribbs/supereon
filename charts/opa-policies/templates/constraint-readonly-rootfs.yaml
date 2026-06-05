@@ -1,0 +1,19 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: forge-platform-readonly-rootfs
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  enforcementAction: {{ .Values.enforcement.readonlyRootfs }}
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces:
+      - "forge-platform"
+  parameters:
+    message: "All containers must use readOnlyRootFilesystem"
+    labels:
+      - key: "security.secureai.dev/readonly-rootfs"
+        allowedRegex: "true"

@@ -1,0 +1,248 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.0
+  name: apps.forge.secureai-forge.io
+spec:
+  group: forge.secureai-forge.io
+  names:
+    kind: App
+    listKind: AppList
+    plural: apps
+    singular: app
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.language
+      name: Language
+      type: string
+    - jsonPath: .spec.environment
+      name: Environment
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.complianceStatus
+      name: Compliance
+      type: string
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: App is the Schema for the apps API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: AppSpec defines the desired state of App.
+            properties:
+              data:
+                description: Data declarations for classification.
+                items:
+                  description: DataDeclaration defines a data classification declaration.
+                  properties:
+                    classification:
+                      type: string
+                    deletion:
+                      type: string
+                    fields:
+                      items:
+                        description: DataField defines a field within a data declaration.
+                        properties:
+                          classification:
+                            type: string
+                          encrypted:
+                            type: boolean
+                          name:
+                            type: string
+                          type:
+                            type: string
+                        required:
+                        - classification
+                        - name
+                        - type
+                        type: object
+                      type: array
+                    retention:
+                      type: string
+                    table:
+                      type: string
+                  required:
+                  - classification
+                  - table
+                  type: object
+                type: array
+              dependencies:
+                description: Dependencies is the list of approved dependencies.
+                items:
+                  description: Dependency defines a software dependency.
+                  properties:
+                    approved:
+                      type: boolean
+                    name:
+                      type: string
+                    version:
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              environment:
+                description: Environment is the target environment.
+                type: string
+              framework:
+                description: Framework is the application framework.
+                type: string
+              impact:
+                description: Impact is the FIPS 199 impact level (low, moderate, high).
+                type: string
+              language:
+                description: Language is the primary programming language.
+                type: string
+              models:
+                description: Models used by this app.
+                items:
+                  description: ModelUsage defines a model used by an app.
+                  properties:
+                    name:
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              networking:
+                description: Networking configuration.
+                properties:
+                  cors:
+                    description: CORSConfig defines CORS configuration.
+                    properties:
+                      allowedMethods:
+                        items:
+                          type: string
+                        type: array
+                      allowedOrigins:
+                        items:
+                          type: string
+                        type: array
+                    required:
+                    - allowedMethods
+                    - allowedOrigins
+                    type: object
+                  egress:
+                    items:
+                      description: EgressRule defines an egress network rule.
+                      properties:
+                        host:
+                          type: string
+                        port:
+                          format: int32
+                          type: integer
+                        protocol:
+                          type: string
+                      required:
+                      - host
+                      - port
+                      - protocol
+                      type: object
+                    type: array
+                  ingress:
+                    type: boolean
+                required:
+                - ingress
+                type: object
+              resources:
+                description: Resource requirements.
+                properties:
+                  cpu:
+                    type: string
+                  memory:
+                    type: string
+                  storage:
+                    type: string
+                type: object
+              secrets:
+                description: Secrets configuration.
+                items:
+                  description: SecretDecl defines a secret declaration.
+                  properties:
+                    name:
+                      type: string
+                    path:
+                      type: string
+                    rotation:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - name
+                  - type
+                  type: object
+                type: array
+            required:
+            - environment
+            - impact
+            - language
+            type: object
+          status:
+            description: AppStatus defines the observed state of App.
+            properties:
+              complianceStatus:
+                description: ComplianceStatus is the current compliance posture.
+                type: string
+              conditions:
+                description: Conditions represent the latest available observations.
+                items:
+                  description: AppCondition describes a condition of an App.
+                  properties:
+                    lastTransitionTime:
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - status
+                  - type
+                  type: object
+                type: array
+              deploymentName:
+                description: DeploymentName is the name of the underlying deployment.
+                type: string
+              lastDeployedAt:
+                description: LastDeployedAt is the timestamp of the last deployment.
+                type: string
+              namespace:
+                description: Namespace is the namespace where the app is deployed.
+                type: string
+              phase:
+                description: Phase is the current lifecycle phase.
+                type: string
+              url:
+                description: URL is the external URL of the app.
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

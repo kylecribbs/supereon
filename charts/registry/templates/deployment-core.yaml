@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "registry.fullname" . }}-core
+  namespace: {{ .Values.global.namespace | default "forge-platform" }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: core
+spec:
+  replicas: {{ .Values.harbor.core.replicas }}
+  selector:
+    matchLabels:
+      {{- include "registry.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: core
+  template:
+    metadata:
+      labels:
+        {{- include "registry.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: core
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "registry.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: core
+          image: {{ include "registry.image" . }}
+          imagePullPolicy: {{ .Values.harbor.image.pullPolicy }}
+          command:
+            - /harbor/harbor_core
+          args:
+            - serve
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: CORE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "registry.fullname" . }}-secret
+                  key: coreSecret
+            - name: JOBSERVICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "registry.fullname" . }}-secret
+                  key: jobserviceSecret
+            - name: HARBOR_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "registry.fullname" . }}-secret
+                  key: adminPassword
+            - name: CONFIG_PATH
+              value: /etc/harbor/harbor.yml
+            - name: PORT
+              value: "8080"
+          resources:
+            {{- toYaml .Values.harbor.core.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/harbor
+          livenessProbe:
+            httpGet:
+              path: /api/v2.0/ping
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v2.0/ping
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 2
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "registry.fullname" . }}-config
+            items:
+              - key: harbor.yml
+                path: harbor.yml

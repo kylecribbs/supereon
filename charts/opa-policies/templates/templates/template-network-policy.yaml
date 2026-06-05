@@ -1,0 +1,27 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: forgenetworkpolicy
+  labels:
+    {{- include "opa-policies.labels" . | nindent 4 }}
+spec:
+  crd:
+    spec:
+      names:
+        kind: ForgeNetworkPolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            message:
+              type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package forgenetworkpolicy
+
+        violation[{"msg": msg}] {
+          input.review.object.kind == "Pod"
+          not input.review.object.metadata.labels["networking.secureai.dev/network-policy"]
+          msg := "All pods must have a networking.secureai.dev/network-policy label"
+        }

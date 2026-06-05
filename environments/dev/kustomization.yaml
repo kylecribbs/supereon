@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Dev environment — lightweight, fast iteration
+# - Single replica PostgreSQL (no Patroni)
+# - No PgBouncer
+# - Baseline pod security
+# - Dev-mode auth (no OIDC)
+# - 2 CPU / 4GB per app resource quotas
+
+namespace: forge-dev
+
+commonLabels:
+  forge.sh/environment: dev
+  forge.sh/managed-by: kustomize
+
+resources:
+  - namespace.yaml
+  - resource-quota.yaml
+  - network-policy.yaml
+  - pod-security.yaml
+
+helmCharts:
+  - name: forge-platform
+    releaseName: forge-platform-dev
+    namespace: forge-dev
+    repo: ../../charts/forge-platform
+    includeCRDs: true
+    valuesFile: forge-platform-values.yaml
+
+configMapGenerator:
+  - name: forge-dev-init
+    files:
+      - postgres-init.yaml
+
+patches:
+  # Reduce all deployment replicas to 1 in dev
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+    target:
+      kind: Deployment
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+    target:
+      kind: StatefulSet

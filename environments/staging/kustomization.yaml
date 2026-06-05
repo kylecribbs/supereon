@@ -1,0 +1,48 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Staging environment — pre-production validation
+# - 3-replica PostgreSQL with Patroni (async replication)
+# - PgBouncer connection pooling
+# - Restricted pod security
+# - OIDC auth enabled
+# - OPA enforcement enabled
+# - Scan block at critical/high severity
+# - 4 CPU / 8GB per app resource quotas
+
+namespace: forge-staging
+
+commonLabels:
+  forge.sh/environment: staging
+  forge.sh/managed-by: kustomize
+
+resources:
+  - namespace.yaml
+  - resource-quota.yaml
+  - network-policy.yaml
+  - pod-security.yaml
+  - scan-policy.yaml
+
+helmCharts:
+  - name: forge-platform
+    releaseName: forge-platform-staging
+    namespace: forge-staging
+    repo: ../../charts/forge-platform
+    includeCRDs: true
+    valuesFile: forge-platform-values.yaml
+
+patches:
+  # Staging should match production configuration but with relaxed scanning
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+    target:
+      kind: Deployment
+      labelSelector: "forge.sh/tier=backend"
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+    target:
+      kind: StatefulSet

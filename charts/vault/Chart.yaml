@@ -1,0 +1,17 @@
+apiVersion: v2
+name: vault
+description: HashiCorp Vault for SecureAI Forge secret management
+type: application
+version: 0.1.0
+appVersion: "1.18"
+keywords:
+  - vault
+  - hashicorp
+  - secrets
+  - encryption
+home: https://github.com/secureai-forge/platform
+sources:
+  - https://github.com/secureai-forge/platform
+maintainers:
+  - name: SecureAI Team
+    email: platform@secureai.dev

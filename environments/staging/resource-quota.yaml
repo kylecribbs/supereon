@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: forge-staging-quota
+  namespace: forge-staging
+  labels:
+    forge.sh/environment: staging
+    forge.sh/managed-by: kustomize
+spec:
+  hard:
+    # Compute quotas — 4 CPU / 8GB per app (staging spec)
+    requests.cpu: "8"            # 8 CPU cores total
+    requests.memory: 24Gi        # 24GB RAM total
+    limits.cpu: "16"             # 16 CPU cores burst
+    limits.memory: 48Gi          # 48GB RAM burst
+
+    # Storage quotas
+    requests.storage: 500Gi
+    persistentvolumeclaims: 10
+
+    # Object count quotas
+    pods: 50
+    services: 20
+    configmaps: 50
+    secrets: 50
+    deployments.apps: 20
+    statefulsets.apps: 5
+    jobs.batch: 10
+    cronjobs.batch: 5
+    horizontalpodautoscalers.autoscaling: 10
+    ingresses.networking.k8s.io: 5
+    serviceaccounts: 10
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: forge-staging-default-limits
+  namespace: forge-staging
+  labels:
+    forge.sh/environment: staging
+    forge.sh/managed-by: kustomize
+spec:
+  limits:
+    - default:
+        cpu: "4"
+        memory: 8Gi
+      defaultRequest:
+        cpu: 1
+        memory: 2Gi
+      type: Container
+    - max:
+        cpu: "8"
+        memory: 16Gi
+      min:
+        cpu: 100m
+        memory: 128Mi
+      type: Container

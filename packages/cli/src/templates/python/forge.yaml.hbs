@@ -1,0 +1,20 @@
+apiVersion: forge.sh/v1
+kind: App
+metadata:
+  name: {{ name }}
+  version: {{ version }}
+  description: "{{ name }} — Forge application"
+spec:
+  language: python
+  framework: {{ framework }}
+  impact: {{ impact }}
+  environment: dev
+  dependencies: []
+  data: []
+  secrets: []
+  resources:
+    cpu: "1"
+    memory: 2Gi
+  networking:
+    ingress: true
+  models: []

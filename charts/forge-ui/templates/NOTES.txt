@@ -1,0 +1,13 @@
+Forge UI deployed!
+
+Access it at:
+  http://{{ (index .Values.ingress.hosts 0).host }}
+
+Or use port-forward:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "forge-ui.fullname" . }} 3000:3000
+
+Then open http://localhost:3000
+
+Default credentials:
+  Email:    admin@forge.local
+  Password: {{ .Values.env.ADMIN_PASSWORD }}

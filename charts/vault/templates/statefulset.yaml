@@ -1,0 +1,215 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "vault.fullname" . }}
+  namespace: {{ .Values.global.namespace | default "shared-services" }}
+  labels:
+    {{- include "vault.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.ha.replicas | default 1 }}
+  serviceName: {{ include "vault.fullname" . }}
+  selector:
+    matchLabels:
+      {{- include "vault.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vault.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if and (eq .Values.vault.mode "standalone") (eq .Values.global.environment "dev") }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "vault.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 30
+
+      # Init container for Vault auto-unseal and plugin registration
+      initContainers:
+        - name: vault-init
+          image: "{{ .Values.vault.image }}"
+          imagePullPolicy: {{ .Values.vault.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              # Configure Vault — this runs before the main container starts
+              # to ensure plugins and configuration are in place
+
+              # Enable audit devices if configured
+              {{- if .Values.vault.audit.stdout }}
+              vault audit enable file file_path=/vault/logs/audit.log 2>/dev/null || true
+              {{- end }}
+
+              # Enable KV v2 secrets engine (default mount)
+              vault secrets enable -path=secret kv-v2 2>/dev/null || true
+
+              # Enable Transit engine for key-at-rest encryption
+              {{- if .Values.vault.transit.enabled }}
+              vault secrets enable -path=transit transit 2>/dev/null || true
+              {{- end }}
+
+              # Enable PKI backend for internal TLS
+              {{- if .Values.vault.pki.enabled }}
+              vault secrets enable -path=pki pki 2>/dev/null || true
+              vault secrets tune -max-lease-ttl=87600h pki 2>/dev/null || true
+              {{- end }}
+
+              # Enable Kubernetes auth method
+              {{- if .Values.auth.kubernetes.enabled }}
+              vault auth enable kubernetes 2>/dev/null || true
+
+              # Configure Kubernetes auth
+              K8S_HOST="{{ .Values.auth.kubernetes.kubernetesHost }}"
+              if [ -z "$K8S_HOST" ]; then
+                K8S_HOST="https://kubernetes.default.svc"
+              fi
+              vault write auth/kubernetes/config \
+                token_reviewer_jwt="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" \
+                kubernetes_host="$K8S_HOST" \
+                kubernetes_ca_cert="$(cat /var/run/secrets/kubernetes.io/serviceaccount/ca.crt)" 2>/dev/null || true
+
+              # Create the default operator role
+              vault write auth/kubernetes/role/{{ .Values.auth.kubernetes.defaultRole }} \
+                bound_service_account_names=* \
+                bound_service_account_namespaces=* \
+                policies=default,forge-operator \
+                ttl=24h 2>/dev/null || true
+              {{- end }}
+
+              echo "Vault initialization complete"
+          env:
+            - name: VAULT_ADDR
+              value: "http://127.0.0.1:8200"
+            {{- if and (eq .Values.vault.mode "standalone") (eq .Values.global.environment "dev") }}
+            - name: VAULT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "vault.fullname" . }}-root-token
+                  key: root-token
+            {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /vault/config
+            - name: data
+              mountPath: /vault/data
+            - name: logs
+              mountPath: /vault/logs
+
+      containers:
+        - name: vault
+          image: "{{ .Values.vault.image }}"
+          imagePullPolicy: {{ .Values.vault.pullPolicy }}
+          securityContext:
+            capabilities:
+              add:
+                - IPC_LOCK
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 1000
+          ports:
+            - containerPort: 8200
+              name: vault
+              protocol: TCP
+            - containerPort: 8201
+              name: cluster
+              protocol: TCP
+          env:
+            - name: VAULT_ADDR
+              value: "http://127.0.0.1:8200"
+            - name: VAULT_API_ADDR
+              value: "http://{{ include "vault.fullname" . }}:{{ .Values.service.port }}"
+            - name: VAULT_CLUSTER_ADDR
+              value: "https://{{ include "vault.fullname" . }}:{{ .Values.service.clusterPort }}"
+            - name: VAULT_CONFIG_DIR
+              value: /vault/config
+            {{- if and (eq .Values.vault.mode "standalone") (eq .Values.global.environment "dev") }}
+            - name: VAULT_DEV_ROOT_TOKEN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "vault.fullname" . }}-root-token
+                  key: root-token
+            {{- end }}
+            {{- if .Values.auth.kubernetes.enabled }}
+            - name: SKIP_CHOWN
+              value: "true"
+            {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /vault/config
+            - name: data
+              mountPath: /vault/data
+            - name: logs
+              mountPath: /vault/logs
+            {{- if (include "vault.tlsEnabled" .) }}
+            - name: tls
+              mountPath: {{ .Values.vault.tls.certPath }}
+              readOnly: true
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /v1/sys/health
+              port: vault
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /v1/sys/health
+              port: vault
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "vault.fullname" . }}-config
+        - name: logs
+          emptyDir: {}
+        {{- if (include "vault.tlsEnabled" .) }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.vault.tls.certSecret }}
+        {{- end }}
+
+  {{- if and .Values.persistence.enabled (ne .Values.vault.storage "integrated") }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "vault.labels" . | nindent 10 }}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+      {{- if .Values.persistence.storageClass }}
+        storageClassName: {{ .Values.persistence.storageClass }}
+      {{- end }}
+  {{- else }}
+    {{- if eq .Values.vault.storage "integrated" }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "vault.labels" . | nindent 10 }}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+      {{- if .Values.persistence.storageClass }}
+        storageClassName: {{ .Values.persistence.storageClass }}
+      {{- end }}
+    {{- end }}
+  {{- end }}

@@ -1,0 +1,379 @@
+name: Release Bundle
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g. 0.1.0)"
+        required: true
+      skip_images:
+        description: "Skip Docker image builds"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-bundle-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  ARCH: amd64
+
+jobs:
+  # ── Build images and save as tarballs ───────────────────────
+  build-images:
+    name: Build & Save Images
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - package: forge-ui
+            image: forge-forge-ui
+            dockerfile: packages/forge-ui/Dockerfile
+            context: .
+          - package: workspace-agent
+            image: forge-workspace-agent
+            dockerfile: packages/workspace-agent/Dockerfile
+            context: .
+          - package: model-proxy
+            image: forge-model-proxy
+            dockerfile: packages/model-proxy/Dockerfile
+            context: packages/model-proxy
+          - package: gateway-api
+            image: forge-gateway-api
+            dockerfile: packages/gateway-api/Dockerfile
+            context: packages/gateway-api
+          - package: cli
+            image: forge-cli
+            dockerfile: packages/cli/Dockerfile
+            context: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Extract version
+        id: meta
+        run: |
+          VERSION="${{ github.event.inputs.version || github.ref_name }}"
+          echo "version=${VERSION#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        if: ${{ !inputs.skip_images }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/${{ env.ARCH }}
+          load: true
+          tags: |
+            forge/${{ matrix.image }}:${{ steps.meta.outputs.version }}
+            forge/${{ matrix.image }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Save image as tarball
+        if: ${{ !inputs.skip_images }}
+        run: |
+          mkdir -p /tmp/images
+          docker save -o "/tmp/images/${{ matrix.image }}.tar" forge/${{ matrix.image }}:${{ steps.meta.outputs.version }}
+
+      - name: Upload image tarball
+        if: ${{ !inputs.skip_images }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.package }}
+          path: /tmp/images/${{ matrix.image }}.tar
+          retention-days: 1
+
+  # ── Pull postgres image ────────────────────────────────────
+  pull-postgres:
+    name: Pull Postgres Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull and save
+        run: |
+          docker pull --platform linux/amd64 postgres:17
+          mkdir -p /tmp/images
+          docker save -o "/tmp/images/postgres.tar" postgres:17
+
+      - name: Upload image tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-postgres
+          path: /tmp/images/postgres.tar
+          retention-days: 1
+
+  # ── Package Helm charts ────────────────────────────────────
+  package-charts:
+    name: Package Helm Charts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: "v3.17.0"
+
+      - name: Package all charts
+        run: |
+          mkdir -p /tmp/charts
+          for chart in charts/*/; do
+            name=$(basename "$chart")
+            if [ "$name" = "forge-platform" ]; then
+              # Skip the meta-chart; individual charts are packaged separately
+              continue
+            fi
+            echo "Packaging $name"
+            helm package "$chart" -d /tmp/charts/
+          done
+
+      - name: Upload charts
+        uses: actions/upload-artifact@v4
+        with:
+          name: helm-charts
+          path: /tmp/charts/*.tgz
+          retention-days: 1
+
+  # ── Build CLI binary ───────────────────────────────────────
+  build-cli:
+    name: Build CLI Binary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @forge/cli build
+
+      - name: Package binary
+        run: |
+          mkdir -p /tmp/bin
+          cp packages/cli/dist/index.js /tmp/bin/forge
+          chmod +x /tmp/bin/forge
+
+      - name: Upload CLI
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-binary
+          path: /tmp/bin/forge
+          retention-days: 1
+
+  # ── Assemble the bundle ────────────────────────────────────
+  assemble-bundle:
+    name: Assemble Offline Bundle
+    runs-on: ubuntu-latest
+    needs: [build-images, pull-postgres, package-charts, build-cli]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract version
+        id: meta
+        run: |
+          VERSION="${{ github.event.inputs.version || github.ref_name }}"
+          VERSION="${VERSION#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "bundle_name=forge-v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Create bundle directory structure
+        run: |
+          BUNDLE="/tmp/${{ steps.meta.outputs.bundle_name }}"
+          mkdir -p "$BUNDLE"/{images,charts,migrations,bin,config}
+
+      - name: Download all image tarballs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: /tmp/all-images
+          merge-multiple: true
+
+      - name: Move images into bundle
+        run: |
+          BUNDLE="/tmp/${{ steps.meta.outputs.bundle_name }}"
+          cp /tmp/all-images/*.tar "$BUNDLE/images/"
+
+      - name: Download Helm charts
+        uses: actions/download-artifact@v4
+        with:
+          name: helm-charts
+          path: /tmp/${{ steps.meta.outputs.bundle_name }}/charts/
+
+      - name: Copy migrations
+        run: |
+          BUNDLE="/tmp/${{ steps.meta.outputs.bundle_name }}"
+          if [ -d "packages/forge-ui/db/migrations" ]; then
+            cp packages/forge-ui/db/migrations/*.sql "$BUNDLE/migrations/"
+          fi
+
+      - name: Download CLI binary
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-binary
+          path: /tmp/${{ steps.meta.outputs.bundle_name }}/bin/
+
+      - name: Generate SHA-256 checksums for images
+        id: checksums
+        run: |
+          BUNDLE="/tmp/${{ steps.meta.outputs.bundle_name }}"
+          
+          # Build manifest.json
+          VERSION="${{ steps.meta.outputs.version }}"
+          ARCH="${{ env.ARCH }}"
+          
+          # Generate image entries
+          IMAGES_JSON="["
+          first=true
+          for tar in "$BUNDLE"/images/*.tar; do
+            filename=$(basename "$tar")
+            name="${filename%.tar}"
+            sha=$(sha256sum "$tar" | awk '{print $1}')
+            if [ "$first" = true ]; then first=false; else IMAGES_JSON+=","; fi
+            IMAGES_JSON+="{\"name\":\"forge/${name}:${VERSION}\",\"file\":\"images/${filename}\",\"sha256\":\"${sha}\"}"
+          done
+          IMAGES_JSON+="]"
+          
+          # Generate chart entries
+          CHARTS_JSON="["
+          first=true
+          for chart in "$BUNDLE"/charts/*.tgz; do
+            filename=$(basename "$chart")
+            name=$(echo "$filename" | sed 's/-[0-9].*//')
+            version=$(echo "$filename" | sed 's/.*-\([0-9].[0-9].[0-9]\)\.tgz/\1/')
+            if [ "$first" = true ]; then first=false; else CHARTS_JSON+=","; fi
+            CHARTS_JSON+="{\"name\":\"${name}\",\"version\":\"${version}\",\"path\":\"charts/${filename}\"}"
+          done
+          CHARTS_JSON+="]"
+          
+          # Generate migration entries
+          MIGRATIONS_JSON="["
+          first=true
+          for sql in "$BUNDLE"/migrations/*.sql; do
+            [ -f "$sql" ] || continue
+            filename=$(basename "$sql")
+            sha=$(sha256sum "$sql" | awk '{print $1}')
+            if [ "$first" = true ]; then first=false; else MIGRATIONS_JSON+=","; fi
+            MIGRATIONS_JSON+="{\"name\":\"${filename}\",\"sha256\":\"${sha}\"}"
+          done
+          MIGRATIONS_JSON+="]"
+          
+          # Binary entry
+          BIN_PATH="bin/forge"
+          BIN_SHA=$(sha256sum "$BUNDLE/bin/forge" | awk '{print $1}')
+          
+          # Write placeholder manifest (tarball checksum filled later)
+          cat > "$BUNDLE/manifest.json" << EOF
+          {
+            "version": "${VERSION}",
+            "createdAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "arch": "${ARCH}",
+            "charts": ${CHARTS_JSON},
+            "images": ${IMAGES_JSON},
+            "migrations": ${MIGRATIONS_JSON},
+            "bin": { "path": "${BIN_PATH}", "sha256": "${BIN_SHA}" },
+            "checksums": { "tarball": "PLACEHOLDER" }
+          }
+          EOF
+
+      - name: Create .tar.gz
+        run: |
+          cd /tmp
+          BUNDLE="${{ steps.meta.outputs.bundle_name }}"
+          tar -czf "/tmp/${BUNDLE}-${{ env.ARCH }}.tar.gz" "$BUNDLE"
+
+      - name: Update manifest with tarball checksum
+        run: |
+          BUNDLE="/tmp/${{ steps.meta.outputs.bundle_name }}"
+          TARBALL="/tmp/${{ steps.meta.outputs.bundle_name }}-${{ env.ARCH }}.tar.gz"
+          TARBALL_SHA=$(sha256sum "$TARBALL" | awk '{print $1}')
+          
+          # Use jq to update the tarball checksum
+          sudo apt-get update -qq && sudo apt-get install -y -qq jq
+          jq --arg sha "$TARBALL_SHA" '.checksums.tarball = $sha' "$BUNDLE/manifest.json" > /tmp/manifest-tmp.json
+          mv /tmp/manifest-tmp.json "$BUNDLE/manifest.json"
+          
+          # Re-create tarball with updated manifest
+          cd /tmp
+          rm "$TARBALL"
+          tar -czf "$TARBALL" "$BUNDLE"
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-bundle-${{ env.ARCH }}
+          path: /tmp/${{ steps.meta.outputs.bundle_name }}-${{ env.ARCH }}.tar.gz
+          retention-days: 30
+
+  # ── Publish to GitHub Releases ─────────────────────────────
+  release:
+    name: Publish to GitHub Releases
+    runs-on: ubuntu-latest
+    needs: [assemble-bundle]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version
+        id: meta
+        run: |
+          VERSION="${{ github.event.inputs.version || github.ref_name }}"
+          VERSION="${VERSION#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Download bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: forge-bundle-${{ env.ARCH }}
+          path: /tmp/release/
+
+      - name: Generate checksum file
+        run: |
+          cd /tmp/release
+          sha256sum *.tar.gz > checksums.txt
+          cat checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          generate_release_notes: true
+          body: |
+            ## SecureAI Forge v${{ steps.meta.outputs.version }}
+
+            ### Offline Bundle
+            Download `forge-v${{ steps.meta.outputs.version }}-amd64.tar.gz` for air-gapped installation.
+
+            ```bash
+            # Extract the bundle
+            tar -xzf forge-v${{ steps.meta.outputs.version }}-amd64.tar.gz
+
+            # Install into your Kubernetes cluster
+            forge install ./forge-v${{ steps.meta.outputs.version }}
+            ```
+
+            ### Prerequisites
+            - Kubernetes cluster (1.28+)
+            - kubectl configured
+            - helm v3+
+            - docker (for loading images)
+
+            ### What's Included
+            - All container images (pre-built)
+            - All Helm charts
+            - Database migration scripts
+            - Forge CLI binary
+          files: |
+            /tmp/release/*.tar.gz
+            /tmp/release/checksums.txt

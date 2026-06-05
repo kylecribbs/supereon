@@ -1,0 +1,16 @@
+apiVersion: v2
+name: forge-ui
+description: SecureAI Forge — Web UI Application
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - forge
+  - ui
+  - web
+home: https://github.com/secureai-forge/platform
+sources:
+  - https://github.com/secureai-forge/platform
+maintainers:
+  - name: SecureAI Team
+    email: platform@secureai.dev

@@ -1,0 +1,90 @@
+# Default values for model-proxy chart (dev-friendly, overridden per environment)
+
+global:
+  environment: dev
+
+replicaCount: 1
+
+image:
+  repository: forge/model-proxy
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+resources:
+  requests:
+    cpu: "500m"
+    memory: "512Mi"
+  limits:
+    cpu: "2"
+    memory: "2Gi"
+
+# Model registry config (mounted as ConfigMap)
+modelRegistry:
+  dev:
+    models:
+      - name: local-llama3.1-8b
+        provider: ollama
+        endpoint: http://ollama:11434
+        enabled: true
+      - name: gpt-4o
+        provider: openai
+        enabled: true
+      - name: text-embedding-3-small
+        provider: openai
+        enabled: true
+  staging:
+    models:
+      - name: gpt-4o
+        provider: openai
+        enabled: true
+        rateLimit: 1000
+  production:
+    models:
+      - name: gpt-4o
+        provider: openai
+        enabled: true
+        rateLimit: 500
+      - name: gpt-4o-mini
+        provider: openai
+        enabled: true
+
+# Credentials source
+credentials:
+  vault:
+    enabled: false
+    address: "http://vault:8200"
+  envVars:
+    enabled: true  # For dev only
+
+# Rate limiting
+rateLimit:
+  enabled: true
+  defaultRpm: 100  # requests per minute
+
+# Guardrails
+guardrails:
+  enabled: true
+  piiDetection: true
+  injectionDetection: true
+
+# Response caching
+cache:
+  enabled: true
+  ttlSeconds: 300
+  maxSize: 1000
+
+# Audit logging
+audit:
+  enabled: true
+  logToStdout: true
+  logToDatabase: false
+
+networkPolicy:
+  enabled: true
+
+monitoring:
+  enabled: true
